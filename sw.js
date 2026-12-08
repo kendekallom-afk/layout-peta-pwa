@@ -1,5 +1,5 @@
 // Naikkan versi ini setiap kali index.html atau file di folder data/ diganti
-const CACHE='layout-peta-v2';
+const CACHE='layout-peta-v3';
 const ASSETS=['./','index.html','manifest.json','icon.svg','data/kawasan_hutan.js','data/desa.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
