@@ -12,7 +12,9 @@
 @page{size:A4 landscape;margin:0}
 *{box-sizing:border-box}
 body{margin:0;background:#555;font-family:Arial,Helvetica,sans-serif}
-#wrap{padding:20px;overflow:auto}
+#wrap{position:fixed;inset:0;padding:20px;overflow:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+body.layout-mode #map{cursor:grab}
+body.layout-mode #btnMode{background:#e3121b}
 #pageStage{position:relative;margin:0 auto}
 #page{position:relative;width:297mm;height:210mm;margin:0;background:#fff;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;transform-origin:top left}
 #map{position:absolute;inset:0;background:#fff}
@@ -78,15 +80,18 @@ body.menu-open #wrap{margin-left:250px}
 #fabAdd{position:fixed;right:16px;bottom:16px;z-index:2999;padding:12px 18px;border-radius:24px;border:none;background:#e3121b;color:#fff;font-size:15px;font-weight:bold;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer}
 @media(max-width:800px){body.menu-open #wrap{margin-left:0}#wrap{padding:60px 10px 80px}}
 @media print{#menuBtn,#layoutZoom,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}#pageStage{width:297mm!important;height:210mm!important;margin:0!important}#page{transform:none!important}}
+@media print{#wrap{position:static!important;overflow:visible!important}}
 @media print{#toolbar{display:none}body{background:#fff}#wrap{padding:0}#page{margin:0}}
 </style>
 </head>
 <body>
 <button id="menuBtn" onclick="toggleMenu()" title="Menu">☰</button>
 <div id="layoutZoom" aria-label="Zoom tampilan layout peta">
+  <button id="btnMode" type="button" onclick="setGestureMode(gestureMode==='map'?'layout':'map')" title="Gestur: PETA" style="font-size:20px">🗺️</button>
   <button type="button" onclick="changeLayoutZoom(1)" aria-label="Perbesar tampilan layout" title="Perbesar layout">+</button>
   <output id="layoutZoomValue" aria-live="polite">100%</output>
   <button type="button" onclick="changeLayoutZoom(-1)" aria-label="Perkecil tampilan layout" title="Perkecil layout">−</button>
+  <button type="button" onclick="fitLayout()" title="Pas di layar" style="font-size:20px">⤢</button>
 </div>
 <div id="toolbar">
   <div class="tb-head">Layout Peta <button onclick="toggleMenu()" title="Sembunyikan menu">«</button></div>
@@ -172,18 +177,51 @@ body.menu-open #wrap{margin-left:250px}
 <script src="data/desa.js"></script>
 <script>
 const MM = 96/25.4, M_PER_PX = 0.0254/96;
-let layoutZoomScale=1;
-function setLayoutZoom(scale){
-  const page=document.getElementById('page'),stage=document.getElementById('pageStage');
-  layoutZoomScale=Math.max(.25,Math.min(2,scale));
+/* ---------- zoom layout (halaman A4) ---------- */
+let layoutZoomScale=1,gestureMode='map';
+const wrapEl=()=>document.getElementById('wrap');
+// fx,fy = titik layar yang dijadikan pusat zoom (posisi jari / kursor)
+function setLayoutZoom(scale,fx,fy){
+  const page=document.getElementById('page'),stage=document.getElementById('pageStage'),w=wrapEl(),wr=w.getBoundingClientRect();
+  if(fx==null){fx=wr.left+w.clientWidth/2;fy=wr.top+w.clientHeight/2;}
+  const sr=stage.getBoundingClientRect(),cx=(fx-sr.left)/layoutZoomScale,cy=(fy-sr.top)/layoutZoomScale;
+  layoutZoomScale=Math.max(.2,Math.min(3,scale));
   page.style.transform=`scale(${layoutZoomScale})`;
   stage.style.width=`${page.offsetWidth*layoutZoomScale}px`;
   stage.style.height=`${page.offsetHeight*layoutZoomScale}px`;
+  const sr2=stage.getBoundingClientRect();
+  w.scrollLeft+=sr2.left+cx*layoutZoomScale-fx;
+  w.scrollTop+=sr2.top+cy*layoutZoomScale-fy;
   document.getElementById('layoutZoomValue').textContent=`${Math.round(layoutZoomScale*100)}%`;
 }
-function changeLayoutZoom(direction){setLayoutZoom(layoutZoomScale+direction*.1);}
-const initialPageWidth=document.getElementById('page').offsetWidth;
-setLayoutZoom(innerWidth<=800?Math.min(1,(innerWidth-20)/initialPageWidth):1);
+function changeLayoutZoom(dir){setLayoutZoom(layoutZoomScale*(dir>0?1.2:1/1.2));}
+function fitLayout(){const w=wrapEl(),cs=getComputedStyle(w),pg=document.getElementById('page');
+  const s=Math.min((w.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight))/pg.offsetWidth,
+                   (w.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom))/pg.offsetHeight);
+  setLayoutZoom(s);w.scrollTo(0,0);}
+// mode gestur: 'map' = jari menggeser/zoom peta, 'layout' = jari menggeser/zoom halaman A4
+function setGestureMode(m){gestureMode=m;const on=m==='map';
+  ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'].forEach(h=>map[h]&&(on?map[h].enable():map[h].disable()));
+  document.body.classList.toggle('layout-mode',!on);
+  const b=document.getElementById('btnMode');b.textContent=on?'🗺️':'📄';
+  b.title=on?'Gestur: PETA (ketuk untuk menggeser/zoom layout)':'Gestur: LAYOUT (ketuk untuk menggeser/zoom peta)';}
+(function(){const w=wrapEl();let P=null;
+  const dist=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),mid=(a,b)=>[(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2];
+  const onMap=t=>gestureMode==='map'&&t&&t.closest&&t.closest('#map');
+  w.addEventListener('touchstart',e=>{
+    if(e.touches.length!==2)return;const[a,b]=e.touches;
+    if(onMap(a.target)||onMap(b.target))return;            // pinch di peta (mode peta) -> Leaflet
+    P={d0:dist(a,b),s0:layoutZoomScale,m:mid(a,b)};e.preventDefault();},{passive:false});
+  w.addEventListener('touchmove',e=>{if(!P||e.touches.length!==2)return;e.preventDefault();
+    const[a,b]=e.touches,m=mid(a,b);w.scrollLeft-=m[0]-P.m[0];w.scrollTop-=m[1]-P.m[1];P.m=m;
+    setLayoutZoom(P.s0*dist(a,b)/P.d0,m[0],m[1]);},{passive:false});
+  w.addEventListener('touchend',e=>{if(e.touches.length<2)P=null;});
+  w.addEventListener('touchcancel',()=>P=null);
+  // desktop: Ctrl + scroll (atau pinch touchpad) = zoom layout
+  w.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();e.stopPropagation();
+    setLayoutZoom(layoutZoomScale*Math.exp(-e.deltaY*0.003),e.clientX,e.clientY);},{passive:false,capture:true});
+})();
+if(innerWidth<=800)fitLayout();else setLayoutZoom(1);
 const gsat = () => L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{subdomains:'0123',maxNativeZoom:20,maxZoom:23});
 const map = L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.25,wheelPxPerZoomLevel:120,maxZoom:23})
   .setView([-2.60978,119.015892],18);
@@ -280,6 +318,7 @@ function addMarker(ll){
 function removePoint(m){m.remove();pts.splice(pts.indexOf(m),1);renderPoints();}
 function refreshTip(){renderPoints();}
 function renderPoints(){
+  setTimeout(relabel,0);
   pts.forEach((m,i)=>m.setIcon(numIcon(i+1)));
   const T=document.getElementById('ptTable'),f=coordFmt,pos=selPos.value;
   if(!pts.length||pos==='none'){T.hidden=true;return;}
@@ -431,14 +470,40 @@ function clipRing(r,[x0,y0,x1,y1]){let out=r;
 function centroid(r){let A=0,cx=0,cy=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const f=r[j][0]*r[i][1]-r[i][0]*r[j][1];A+=f;cx+=(r[j][0]+r[i][0])*f;cy+=(r[j][1]+r[i][1])*f;}
   return Math.abs(A)>1e-14?{a:Math.abs(A/2),x:cx/(3*A),y:cy/(3*A)}:null;}
 const KH_F=prep(window.KAWASAN_HUTAN,'symbol_F'),DS_F=prep(window.DESA,'NAMOBJ');
+// ukuran teks label untuk cek tabrakan
+const mctx=document.createElement('canvas').getContext('2d');
+const LBL={lblKH:{font:'900 15px "Arial Black", Arial, sans-serif',h:19},lblDS:{font:'italic 8px "Times New Roman", Times, serif',h:11}};
+function textSize(t,cls){mctx.font=LBL[cls].font;return{w:mctx.measureText(t).width+4,h:LBL[cls].h};}
+function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
+const overlap=(a,b)=>a.x1>b.x0&&a.x0<b.x1&&a.y1>b.y0&&a.y0<b.y1;
+// posisi alternatif (kelipatan lebar/tinggi label) bila posisi tengah sudah terpakai
+const OFFS=[[0,0],[0,1.2],[0,-1.2],[0,2.4],[0,-2.4],[.6,0],[-.6,0],[.6,1.2],[-.6,-1.2],[.6,-1.2],[-.6,1.2],[0,3.6],[0,-3.6],[1.2,0],[-1.2,0]];
 function relabel(){
   const b=holeBox(),nw=map.containerPointToLatLng([b.x,b.y]),se=map.containerPointToLatLng([b.x+b.w,b.y+b.h]);
   const R=[nw.lng,se.lat,se.lng,nw.lat],va=(R[2]-R[0])*(R[3]-R[1]);
+  // area yang tidak boleh ditimpa: titik koordinat dan tabel
+  const used=pts.map(m=>{const p=map.latLngToContainerPoint(m.getLatLng());return{x0:p.x-14,x1:p.x+14,y0:p.y-38,y1:p.y+2};});
+  const T=document.getElementById('ptTable');
+  if(T&&!T.hidden)used.push({x0:T.offsetLeft,x1:T.offsetLeft+T.offsetWidth,y0:T.offsetTop,y1:T.offsetTop+T.offsetHeight});
+  // label kawasan diproses lebih dulu (prioritas), lalu desa
   [['khLbl','chkKhLbl',KH_F,'lblKH'],['dsLbl','chkDsLbl',DS_F,'lblDS']].forEach(([g,chk,feats,cls])=>{
     base[g].clearLayers();if(!document.getElementById(chk).checked)return;
+    const cands=[];
     feats.forEach(f=>{if(!hit(f.bb,R))return;let best=null;
-      f.rings.forEach(x=>{if(!hit(x.bb,R))return;const c=centroid(clipRing(x.r,R));if(c&&(!best||c.a>best.a))best=c;});
-      if(best&&best.a>va*0.005)base[g].addLayer(L.marker([best.y,best.x],{pane:'lbl',interactive:false,keyboard:false,icon:txtIcon(f.t,cls)}));});});}
+      f.rings.forEach(x=>{if(!hit(x.bb,R))return;const cr=clipRing(x.r,R),c=centroid(cr);if(c&&(!best||c.a>best.a)){c.ring=cr;best=c;}});
+      if(best&&best.a>va*0.002)cands.push({t:f.t,c:best});});
+    cands.sort((p,q)=>q.c.a-p.c.a);                            // area terlihat terbesar didahulukan
+    cands.forEach(k=>{const sz=textSize(k.t,cls),p0=map.latLngToContainerPoint([k.c.y,k.c.x]);
+      for(const[ox,oy]of OFFS){const x=p0.x+ox*sz.w,y=p0.y+oy*sz.h;
+        const box={x0:x-sz.w/2,x1:x+sz.w/2,y0:y-sz.h/2,y1:y+sz.h/2};
+        if(box.x0<b.x+2||box.x1>b.x+b.w-2||box.y0<b.y+2||box.y1>b.y+b.h-2)continue;   // harus di dalam bingkai peta
+        const ll=map.containerPointToLatLng([x,y]);
+        if(!inRing(ll.lng,ll.lat,k.c.ring))continue;                                  // harus di dalam poligonnya
+        if(used.some(u=>overlap(u,box)))continue;                                    // tidak menimpa label lain
+        used.push(box);
+        base[g].addLayer(L.marker(ll,{pane:'lbl',interactive:false,keyboard:false,icon:txtIcon(k.t,cls)}));break;}});
+  });}
 function syncBase(){
   [['kh','chkKh'],['khLbl','chkKhLbl'],['dsLbl','chkDsLbl']].forEach(([k,id])=>document.getElementById(id).checked?base[k].addTo(map):base[k].remove());
   base.kh.setStyle({fillOpacity:khOp()});relabel();}
@@ -447,6 +512,7 @@ const miss=[!window.KAWASAN_HUTAN&&'data/kawasan_hutan.js',!window.DESA&&'data/d
 if(miss.length)alert('File data tidak ditemukan: '+miss.join(', ')+'. Pastikan folder data/ berada di samping index.html.');
 map.on('moveend',relabel);
 syncBase();
+setGestureMode('map');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function refresh(){drawScale();drawGrid();updateInset();}
