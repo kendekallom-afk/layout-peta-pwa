@@ -161,7 +161,7 @@ body.menu-open #wrap{margin-left:250px}
         <tr><td>Datum</td><td>: WGS 84</td></tr>
       </table>
     </div>
-    <div class="box" contenteditable>Lampiran Surat Kepala Dinas LHK Prov. Sulawesi Barat<br>Nomor :<br>Tanggal :</div>
+    <div class="box" contenteditable>Lampiran Surat Kepala Dinas LHK Prov. Sulawesi Barat<br>Nomor   :<br>Tanggal :</div>
     <div class="box">
       <b id="legTitle" title="Klik untuk menambah simbol" onclick="openLegPop()">KETERANGAN</b>
       <div id="legend"></div>
@@ -424,7 +424,7 @@ function clearKml(){kml.clearLayers();kmlFiles.length=0;renderKml();}
 setOpacity();
 
 /* ---------- legenda ---------- */
-const PIN='<svg width="10" height="14" viewBox="0 0 10 14"><path d="M5 14C5 14 0 7 0 5a5 5 0 0 1 10 0c0 2-5 9-5 9z" fill="#e3121b"/><circle cx="5" cy="5" r="2" fill="#fff"/></svg>';
+const PIN='<svg width="10" height="12" viewBox="0 0 10 12"><path d="M5 14C5 14 0 7 0 5a5 5 0 0 1 10 0c0 2-5 9-5 9z" fill="#e3121b"/><circle cx="5" cy="5" r="2" fill="#fff"/></svg>';
 const kw=(k,rgb,t)=>({k,t,sw:`<div class="sw" style="background:rgb(${rgb})" contenteditable>${k}</div>`});
 const SYMS=[
   {k:'pin',t:'Titik Koordinat',sw:`<div class="sw" style="border:none">${PIN}</div>`},
