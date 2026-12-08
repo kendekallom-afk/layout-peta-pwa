@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layout Peta A4</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#222222">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#555;font-family:Arial,Helvetica,sans-serif}
+#wrap{padding:20px;overflow:auto}
+#page{position:relative;width:297mm;height:210mm;margin:auto;background:#fff;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#map{position:absolute;inset:0;background:#fff}
+/* lubang peta: box-shadow putih raksasa = mask */
+#hole{position:absolute;left:14mm;top:12mm;width:196mm;height:186mm;box-shadow:0 0 0 500mm #fff;outline:.35mm solid #000;pointer-events:none;z-index:500}
+#frame{position:absolute;inset:5mm;border:.35mm solid #000;pointer-events:none;z-index:501}
+#grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:502;font-size:7pt}
+#side{position:absolute;left:214mm;top:12mm;width:78mm;height:186mm;border:.35mm solid #000;background:#fff;z-index:503;display:flex;flex-direction:column;font-size:7.5pt}
+.box{border-bottom:.3mm solid #000;padding:2mm 3mm}
+.c{text-align:center}
+h1{font-size:13pt;margin:0 0 1.5mm}
+[contenteditable]{outline:none;border-radius:2px}
+[contenteditable]:hover{background:#fff6b0}
+@media print{[contenteditable]:hover{background:none}}
+.leg{display:flex;align-items:center;gap:3mm;margin:1.2mm 0}
+.sw{width:12mm;height:5mm;border:.3mm solid #000;flex:none;font-size:6.5pt;font-weight:bold;display:flex;align-items:center;justify-content:center}
+#legTitle{font-size:9pt;text-decoration:underline;cursor:pointer}
+.rm{margin-left:auto;border:none;background:none;color:#c00;cursor:pointer;font-size:10pt;line-height:1;visibility:hidden}
+.leg:hover .rm{visibility:visible}
+#legPop{position:fixed;top:60px;right:20px;z-index:4000;background:#fff;border:1px solid #888;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px;width:320px;font-size:12px}
+.lp-head{display:flex;justify-content:space-between;align-items:center;font-weight:bold;margin-bottom:6px}
+.lp-row{display:flex;gap:8px;align-items:center;padding:4px;cursor:pointer;border-radius:3px}.lp-row:hover{background:#e8eefc}
+@media print{.rm,#legPop{display:none!important}}
+.num{background:#ffffc0;border:.3mm solid #333;border-radius:0;font-size:7pt;font-weight:bold;padding:0 1mm;box-shadow:none;line-height:1.3}
+.num::before{display:none}
+#ptTable{position:absolute;z-index:504;background:#fff}
+#ptTable table{border-collapse:collapse;font-size:7pt}
+#ptTable th,#ptTable td{border:.25mm solid #000;padding:.4mm 2.5mm;text-align:center;font-weight:normal}
+.hatch{background:repeating-linear-gradient(135deg,#000 0 .3mm,#fff .3mm 1.4mm)}
+table{border-collapse:collapse;font-size:7pt}td{padding:.3mm 1mm;vertical-align:top}
+#insetWrap{flex:1;position:relative;margin:1mm 2mm 2mm;padding:4mm;min-height:40mm}
+#inset{width:100%;height:100%;border:.3mm solid #000}
+#insetGrid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:600;font-size:4.5pt}
+.ibox{position:absolute;z-index:700;background:#fff;border:.3mm solid #000;font-size:6pt;padding:1mm 2mm}
+#insetTitle{top:5.5mm;left:50%;transform:translateX(-50%);text-align:center;font-weight:bold;white-space:nowrap}
+#insetLeg{bottom:5.5mm;left:5.5mm;display:flex;gap:1.5mm;align-items:center;font-weight:bold}
+.redsq{width:3mm;height:3mm;border:.6mm solid red;flex:none}
+.edit{font-size:12px;line-height:1.9}.edit input:not([type=radio]){width:140px}.edit button{margin-top:6px}
+.titik .leaflet-tooltip,.lbl{background:#ffffc0;border:.3mm solid #555;border-radius:0;font-size:8pt;padding:1.5mm 2.5mm;box-shadow:none;white-space:pre}
+#menuBtn{position:fixed;top:10px;left:10px;z-index:3001;width:42px;height:42px;font-size:20px;border:none;border-radius:8px;background:#222;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:pointer}
+#toolbar{position:fixed;top:0;left:0;bottom:0;width:250px;z-index:3002;background:#222;color:#eee;padding:10px;overflow-y:auto;font-size:13px;transform:translateX(-100%);transition:transform .2s}
+body.menu-open #toolbar{transform:none}
+body.menu-open #wrap{margin-left:250px}
+.tb-head{display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:15px;margin-bottom:10px}
+#toolbar fieldset{border:1px solid #444;border-radius:6px;margin:0 0 10px;padding:8px;display:flex;flex-direction:column;gap:8px}
+#toolbar fieldset>legend{color:#aaa;font-size:12px;padding:0 4px}
+#toolbar button,#toolbar select,#toolbar input:not([type=checkbox]){font-size:14px;min-height:34px}
+#toolbar input[type=number]{width:100px}
+#toolbar input[type=file]{max-width:100%;font-size:12px}
+.row{display:flex;align-items:center;gap:6px}
+.kitem{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#333;padding:4px 6px;border-radius:4px;font-size:12px;word-break:break-all}
+#toolbar .kitem button{min-height:0;padding:2px 8px}
+.kmlLbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:bold 8pt Arial,sans-serif;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.lblKH,.lblDS{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#000;
+  text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 -1px 0 #fff,0 1px 0 #fff,-1px 0 0 #fff,1px 0 0 #fff}
+.lblKH{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:15px}
+.lblDS{font-family:"Times New Roman",Times,serif;font-style:italic;font-size:8px}
+#cross{position:absolute;z-index:505;pointer-events:none;transform:translate(-50%,-50%);line-height:0}
+#fabAdd{position:fixed;right:16px;bottom:16px;z-index:2999;padding:12px 18px;border-radius:24px;border:none;background:#e3121b;color:#fff;font-size:15px;font-weight:bold;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer}
+@media(max-width:800px){body.menu-open #wrap{margin-left:0}#wrap{padding:60px 10px 80px}}
+@media print{#menuBtn,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}}
+@media print{#toolbar{display:none}body{background:#fff}#wrap{padding:0}#page{margin:0}}
+</style>
+</head>
+<body>
+<button id="menuBtn" onclick="toggleMenu()" title="Menu">☰</button>
+<div id="toolbar">
+  <div class="tb-head">Layout Peta <button onclick="toggleMenu()" title="Sembunyikan menu">«</button></div>
+  <fieldset><legend>Peta</legend>
+    <div class="row">Skala 1: <input id="inScale" type="number" value="2500" onkeydown="if(event.key==='Enter')applyScale()"> <button onclick="applyScale()">Ok</button></div>
+    <label><input id="chkGrid" type="checkbox" onchange="drawGrid()"> Garis grid</label>
+  </fieldset>
+  <fieldset><legend>Titik koordinat</legend>
+    <button onclick="addAtCross()">📍 Add Point</button>
+    <button onclick="zoomToPoint()">Zoom to point</button>
+    <label><input id="chkCross" type="checkbox" checked onchange="cross.hidden=!this.checked"> Tampilkan crosshair</label>
+    <label>Posisi tabel<br><select id="selPos" onchange="renderPoints()"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="none">Sembunyikan</option></select></label>
+  </fieldset>
+  <fieldset><legend>Layer bawaan</legend>
+    <label><input id="chkKh" type="checkbox" checked onchange="syncBase()"> Kawasan hutan Sulbar</label>
+    <div class="row">Opacity <input id="inKhOp" type="number" min="0" max="100" value="35" oninput="syncBase()" style="width:70px"> %</div>
+    <label><input id="chkKhLbl" type="checkbox" checked onchange="syncBase()"> Label kawasan</label>
+    <label><input id="chkDsLbl" type="checkbox" checked onchange="syncBase()"> Label desa</label>
+  </fieldset>
+  <fieldset><legend>KML / KMZ</legend>
+    <input id="inKml" type="file" accept=".kml,.kmz" multiple>
+    <div id="kmlList"></div>
+    <label><input id="chkFungsi" type="checkbox" checked> Warna sesuai fungsi kawasan</label>
+    <label><input id="chkLbl" type="checkbox" onchange="renderKml()"> Tampilkan label</label>
+    <div class="row">Opacity <input id="inOp" type="number" min="0" max="100" value="80" oninput="setOpacity()" style="width:70px"> %</div>
+    <button onclick="clearKml()">Hapus semua KML</button>
+  </fieldset>
+  <fieldset><legend>Cetak</legend>
+    <button onclick="window.print()">Cetak / Simpan PDF</button>
+  </fieldset>
+</div>
+<button id="fabAdd" onclick="addAtCross()">📍 Add Point</button>
+
+<div id="wrap"><div id="page">
+  <div id="map"></div>
+  <div id="hole"></div>
+  <svg id="grid"></svg>
+  <div id="ptTable" hidden></div>
+  <div id="cross"><svg width="40" height="40"><path d="M20 2v13M20 25v13M2 20h13M25 20h13" stroke="#fff" stroke-width="3.5"/><path d="M20 2v13M20 25v13M2 20h13M25 20h13" stroke="#e3121b" stroke-width="1.5"/><circle cx="20" cy="20" r="1.8" fill="#e3121b"/></svg></div>
+  <div id="frame"></div>
+
+  <div id="side">
+    <div class="box c">
+      <h1 contenteditable>PETA HASIL TELAAHAN</h1>
+      <div contenteditable>STATUS LAHAN [NAMA PEMOHON]<br>KELURAHAN ... KECAMATAN ...<br>KABUPATEN ... PROVINSI ...</div>
+      <svg width="16mm" height="16mm" viewBox="-20 -24 40 48" style="margin-top:2mm">
+        <text y="-17" text-anchor="middle" font-size="7">U</text>
+        <polygon points="0,-14 4,0 0,14 -4,0" fill="#000"/>
+        <polygon points="-14,0 0,-4 14,0 0,4" fill="#000"/>
+        <circle r="4" fill="#fff" stroke="#000"/>
+        <text y="22" text-anchor="middle" font-size="7">S</text>
+        <text x="-19" y="2.5" text-anchor="middle" font-size="7">B</text>
+        <text x="19" y="2.5" text-anchor="middle" font-size="7">T</text>
+      </svg>
+      <div style="font-size:10pt;margin:1mm 0">SKALA 1:<span id="scaleTxt"></span></div>
+      <svg id="scalebar" width="68mm" height="9mm"></svg>
+      <table style="margin-top:1.5mm;text-align:left" contenteditable>
+        <tr><td>Proyeksi</td><td>: Universal Transverse Mercator (UTM) Zone 50S</td></tr>
+        <tr><td>Sistem Grid</td><td>: Grid Geografi</td></tr>
+        <tr><td>Datum</td><td>: WGS 84</td></tr>
+      </table>
+    </div>
+    <div class="box" contenteditable>Lampiran Surat ...<br>Nomor :<br>Tanggal :</div>
+    <div class="box">
+      <b id="legTitle" title="Klik untuk menambah simbol" onclick="openLegPop()">KETERANGAN</b>
+      <div id="legend"></div>
+    </div>
+    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>1. ...<br>2. ...</div>
+    <div id="insetWrap">
+      <div id="inset"></div>
+      <svg id="insetGrid"></svg>
+      <div class="ibox" id="insetTitle" contenteditable>PETA INDEX KABUPATEN ...<br>SKALA 1 : 2.000.000</div>
+      <div class="ibox" id="insetLeg"><span class="redsq"></span><i contenteditable>Area Lokasi yang dipetakan</i></div>
+    </div>
+  </div>
+</div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+<script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="data/kawasan_hutan.js"></script>
+<script src="data/desa.js"></script>
+<script>
+const MM = 96/25.4, M_PER_PX = 0.0254/96;
+const gsat = () => L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{subdomains:'0123',maxNativeZoom:20,maxZoom:23});
+const map = L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.25,wheelPxPerZoomLevel:120,maxZoom:23})
+  .setView([-2.60978,119.015892],18);
+gsat().addTo(map);
+
+const inset = L.map('inset',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,zoomSnap:0});
+L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{subdomains:'0123'}).addTo(inset);
+const INSET_SCALE = 2000000;
+
+function holeBox(){const h=document.getElementById('hole');return{x:h.offsetLeft,y:h.offsetTop,w:h.offsetWidth,h:h.offsetHeight};}
+function mpp(){return 40075016.686*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2,map.getZoom()+8);}
+
+function applyScale(){
+  const S=+document.getElementById('inScale').value; if(!S) return;
+  const z=Math.log2(40075016.686*Math.cos(map.getCenter().lat*Math.PI/180)/(S*M_PER_PX))-8;
+  map.setZoom(z,{animate:false});
+}
+
+function drawScale(){
+  const m=mpp(), S=Math.round(m/M_PER_PX);
+  document.getElementById('scaleTxt').textContent=S.toLocaleString('id-ID');
+  const target=55*MM*m, p=Math.pow(10,Math.floor(Math.log10(target)));
+  const nice=[5,2,1].map(k=>k*p).find(v=>v<=target);
+  const w=nice/m, x0=8, n=4; let s='';
+  for(let i=0;i<n;i++) s+=`<rect x="${x0+i*w/n}" y="12" width="${w/n}" height="6" fill="${i%2?'#fff':'#000'}" stroke="#000"/>`;
+  [0,nice/2,nice].forEach((v,i)=>s+=`<text x="${x0+i*w/2}" y="9" font-size="8" text-anchor="middle">${+v.toFixed(2)}</text>`);
+  s+=`<text x="${x0+w+3}" y="18" font-size="7" font-style="italic">Meter</text>`;
+  document.getElementById('scalebar').innerHTML=s;
+}
+
+function drawGrid(){
+  const b=holeBox(), lines=document.getElementById('chkGrid').checked;
+  const nw=map.containerPointToLatLng([b.x,b.y]), se=map.containerPointToLatLng([b.x+b.w,b.y+b.h]);
+  const steps=[.0001,.0002,.0005,.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5];
+  const st=steps.find(s=>(se.lng-nw.lng)/s<=6)||5, dec=(String(st).split('.')[1]||'').length;
+  const t=1.5*MM; let s='';
+  for(let i=Math.ceil(nw.lng/st);i*st<=se.lng;i++){
+    const v=(i*st).toFixed(dec), x=map.latLngToContainerPoint([nw.lat,i*st]).x;
+    s+=`<line x1="${x}" y1="${b.y-t}" x2="${x}" y2="${b.y}" stroke="red" stroke-width="1.5"/><line x1="${x}" y1="${b.y+b.h}" x2="${x}" y2="${b.y+b.h+t}" stroke="red" stroke-width="1.5"/>`;
+    s+=`<text x="${x}" y="${b.y-t-2}" text-anchor="middle">${v}</text><text x="${x}" y="${b.y+b.h+t+9}" text-anchor="middle">${v}</text>`;
+    if(lines) s+=`<line x1="${x}" y1="${b.y}" x2="${x}" y2="${b.y+b.h}" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>`;
+  }
+  for(let i=Math.ceil(se.lat/st);i*st<=nw.lat;i++){
+    const v=(i*st).toFixed(dec), y=map.latLngToContainerPoint([i*st,nw.lng]).y, xl=b.x-t-2, xr=b.x+b.w+t+2;
+    s+=`<line x1="${b.x-t}" y1="${y}" x2="${b.x}" y2="${y}" stroke="red" stroke-width="1.5"/><line x1="${b.x+b.w}" y1="${y}" x2="${b.x+b.w+t}" y2="${y}" stroke="red" stroke-width="1.5"/>`;
+    s+=`<text transform="translate(${xl},${y}) rotate(-90)" text-anchor="middle">${v}</text><text transform="translate(${xr},${y}) rotate(90)" text-anchor="middle">${v}</text>`;
+    if(lines) s+=`<line x1="${b.x}" y1="${y}" x2="${b.x+b.w}" y2="${y}" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>`;
+  }
+  document.getElementById('grid').innerHTML=s;
+}
+
+/* ---------- util koordinat ---------- */
+function toDMS(v,isLat,dp){const h=isLat?(v<0?'S':'N'):(v<0?'W':'E'),f=Math.pow(10,dp);
+  const t=Math.round(Math.abs(v)*3600*f)/f,d=Math.floor(t/3600),m=Math.floor((t-d*3600)/60),sc=t-d*3600-m*60;
+  return `${d}°${m}'${sc.toFixed(dp)}"${h}`;}
+function parseDMS(str){const n=(str.match(/[\d.]+/g)||[]).map(Number);if(!n.length)return NaN;
+  const v=n[0]+(n[1]||0)/60+(n[2]||0)/3600;return /[SW]/i.test(str)||str.trim()[0]==='-'?-v:v;}
+const utmDef=(z,h)=>`+proj=utm +zone=${z}${h==='S'?' +south':''} +datum=WGS84 +units=m`;
+function toUTM(lat,lng){const zone=Math.floor((lng+180)/6)+1,h=lat<0?'S':'N',[e,n]=proj4('EPSG:4326',utmDef(zone,h),[lng,lat]);return{zone,h,e,n};}
+function fromUTM(z,h,e,n){const [lng,lat]=proj4(utmDef(z,h),'EPSG:4326',[e,n]);return[lat,lng];}
+function centerOn(ll){const b=holeBox();map.panBy(map.latLngToContainerPoint(ll).subtract([b.x+b.w/2,b.y+b.h/2]),{animate:false});}
+
+/* ---------- peta index 1:2.000.000 + grid ---------- */
+function updateInset(){
+  const b=holeBox(), c=map.containerPointToLatLng([b.x+b.w/2,b.y+b.h/2]);
+  inset.setView(c,Math.log2(40075016.686*Math.cos(c.lat*Math.PI/180)/(INSET_SCALE*M_PER_PX))-8,{animate:false});
+  const el=inset.getContainer(),W=el.offsetWidth,H=el.offsetHeight,ox=el.offsetLeft,oy=el.offsetTop;
+  const nw=inset.containerPointToLatLng([0,0]),se=inset.containerPointToLatLng([W,H]),st=1/3,t=1.2*MM,k=1.5*MM;
+  let s='',xs=[],ys=[];
+  for(let i=Math.ceil(nw.lng/st);i*st<=se.lng;i++){const x=inset.latLngToContainerPoint([c.lat,i*st]).x+ox,v=toDMS(i*st,false,0);xs.push(x);
+    s+=`<line x1="${x}" y1="${oy-t}" x2="${x}" y2="${oy}" stroke="#000"/><line x1="${x}" y1="${oy+H}" x2="${x}" y2="${oy+H+t}" stroke="#000"/>
+    <text x="${x}" y="${oy-t-1}" text-anchor="middle">${v}</text><text x="${x}" y="${oy+H+t+6}" text-anchor="middle">${v}</text>`;}
+  for(let i=Math.ceil(se.lat/st);i*st<=nw.lat;i++){const y=inset.latLngToContainerPoint([i*st,c.lng]).y+oy,v=toDMS(i*st,true,0);ys.push(y);
+    s+=`<line x1="${ox-t}" y1="${y}" x2="${ox}" y2="${y}" stroke="#000"/><line x1="${ox+W}" y1="${y}" x2="${ox+W+t}" y2="${y}" stroke="#000"/>
+    <text transform="translate(${ox-t-1},${y}) rotate(-90)" text-anchor="middle">${v}</text><text transform="translate(${ox+W+t+1},${y}) rotate(90)" text-anchor="middle">${v}</text>`;}
+  xs.forEach(x=>ys.forEach(y=>s+=`<path d="M${x-k} ${y}h${2*k}M${x} ${y-k}v${2*k}" stroke="#000" stroke-width=".7"/>`));
+  const rw=Math.max(5*MM,b.w*mpp()/(INSET_SCALE*M_PER_PX)),rh=rw*b.h/b.w;
+  s+=`<rect x="${ox+W/2-rw/2}" y="${oy+H/2-rh/2}" width="${rw}" height="${rh}" fill="none" stroke="red" stroke-width="2.5"/>`;
+  document.getElementById('insetGrid').innerHTML=s;
+}
+
+/* ---------- titik koordinat ---------- */
+const pin=L.divIcon({className:'',iconSize:[20,28],iconAnchor:[10,28],tooltipAnchor:[12,-18],popupAnchor:[0,-26],
+  html:'<svg width="20" height="28" viewBox="0 0 10 14"><path d="M5 14C5 14 0 7 0 5a5 5 0 0 1 10 0c0 2-5 9-5 9z" fill="#e3121b" stroke="#fff" stroke-width=".6"/><circle cx="5" cy="5" r="1.8" fill="#000"/></svg>'});
+
+const pts=[];let coordFmt='dd';
+const numIcon=n=>L.divIcon({className:'',iconSize:[26,36],iconAnchor:[13,36],popupAnchor:[0,-32],
+  html:`<svg width="26" height="36" viewBox="0 0 10 14"><path d="M5 13.8C5 13.8 .2 7.3 .2 5a4.8 4.8 0 0 1 9.6 0c0 2.3-4.8 8.8-4.8 8.8z" fill="#e3121b" stroke="#fff" stroke-width=".4"/><circle cx="5" cy="5" r="3.3" fill="#fff"/><text x="5" y="6.5" text-anchor="middle" font-size="${n>9?3.2:4.2}" font-weight="bold" font-family="Arial">${n}</text></svg>`});
+function addMarker(ll){
+  const m=L.marker(ll,{icon:pin,draggable:true}).addTo(map);
+  m.fmt='dd';pts.push(m);
+  m.on('click',()=>openEdit(m));m.on('dragend',renderPoints);
+  renderPoints();return m;}
+function removePoint(m){m.remove();pts.splice(pts.indexOf(m),1);renderPoints();}
+function refreshTip(){renderPoints();}
+function renderPoints(){
+  pts.forEach((m,i)=>m.setIcon(numIcon(i+1)));
+  const T=document.getElementById('ptTable'),f=coordFmt,pos=selPos.value;
+  if(!pts.length||pos==='none'){T.hidden=true;return;}
+  const H=f==='utm'?['X','Y']:['Bujur Timur','Lintang Selatan'];
+  const row=(m,i)=>{const{lat,lng}=m.getLatLng();let a,b;
+    if(f==='utm'){const u=toUTM(lat,lng);a=u.e.toFixed(2);b=u.n.toFixed(2);}
+    else if(f==='dms'){a=toDMS(lng,false,2).slice(0,-1);b=toDMS(lat,true,2).slice(0,-1);}
+    else{a=lng.toFixed(6);b=lat.toFixed(6);}
+    return `<tr><td>${i+1}</td><td>${a}</td><td>${b}</td></tr>`;};
+  T.innerHTML=`<table><tr><th rowspan="2">NO</th><th colspan="2">KOORDINAT ${f.toUpperCase()}</th></tr><tr><th>${H[0]}</th><th>${H[1]}</th></tr>${pts.map(row).join('')}</table>`;
+  T.hidden=false;
+  const b=holeBox(),g=2*MM,pg=document.getElementById('page');
+  T.style.left=T.style.right=T.style.top=T.style.bottom='';
+  if(pos[1]==='l')T.style.left=(b.x+g)+'px';else T.style.right=(pg.offsetWidth-b.x-b.w+g)+'px';
+  if(pos[0]==='t')T.style.top=(b.y+g)+'px';else T.style.bottom=(pg.offsetHeight-b.y-b.h+g)+'px';
+}
+function zoomToPoint(){const ps=[];map.eachLayer(l=>{if(l.fmt)ps.push(l.getLatLng());});
+  if(!ps.length){alert('Belum ada titik');return;}centerOn(L.latLngBounds(ps).getCenter());}
+
+function openEdit(m){
+  const d=document.createElement('div');d.className='edit';
+  d.innerHTML=`${['dd','dms','utm'].map(t=>`<label><input type="radio" name="f" value="${t}"> ${t.toUpperCase()}</label>`).join(' &nbsp;')}
+    <div class="flds"></div><button class="ok">OK</button> <button class="del">Hapus titik</button>`;
+  const q=x=>d.querySelector(x),val=(n,v)=>q(`[name=${n}]`).value=v;
+  const fill=t=>{const{lat,lng}=m.getLatLng(),F=q('.flds');
+    if(t==='utm'){const u=toUTM(lat,lng);
+      F.innerHTML='Zona <input name="z" style="width:40px"> <select name="hs"><option>S</option><option>N</option></select><br>X (Easting)<br><input name="a"><br>Y (Northing)<br><input name="b">';
+      val('z',u.zone);val('hs',u.h);val('a',u.e.toFixed(2));val('b',u.n.toFixed(2));}
+    else{F.innerHTML='Latitude<br><input name="a"><br>Longitude<br><input name="b">';
+      val('a',t==='dms'?toDMS(lat,true,2):lat.toFixed(6));val('b',t==='dms'?toDMS(lng,false,2):lng.toFixed(6));}};
+  q(`[value=${coordFmt}]`).checked=true;fill(coordFmt);
+  d.querySelectorAll('[name=f]').forEach(r=>r.onchange=()=>fill(r.value));
+  q('.ok').onclick=()=>{const t=q('[name=f]:checked').value,A=q('[name=a]').value,B=q('[name=b]').value;
+    const ll=t==='utm'?fromUTM(+q('[name=z]').value,q('[name=hs]').value,+A,+B):t==='dms'?[parseDMS(A),parseDMS(B)]:[+A,+B];
+    if(ll.some(v=>isNaN(v))||Math.abs(ll[0])>90||Math.abs(ll[1])>180){alert('Koordinat tidak valid');return;}
+    m.fmt=t;coordFmt=t;m.setLatLng(ll);refreshTip(m);map.closePopup();centerOn(ll);};
+  q('.del').onclick=()=>{map.closePopup();removePoint(m);};
+  L.popup({minWidth:200}).setLatLng(m.getLatLng()).setContent(d).openOn(map);
+}
+
+/* ---------- import KML ---------- */
+map.createPane('kml').style.zIndex=450;
+const kml=L.featureGroup().addTo(map);
+function setOpacity(){map.getPane('kml').style.opacity=Math.min(100,Math.max(0,+inOp.value||0))/100;}
+const kmlRenderer=L.canvas({pane:'kml'});
+function fungsiName(p){
+  const d=String((p.description&&(p.description.value||p.description))||''),m=d.match(/Fungsi_Kaw<\/td>\s*<td>([^<]*)/i);
+  return String((m&&m[1])||p.Fungsi_Kaw||p.name||'').trim();}
+function fungsiColor(p){const f=fungsiName(p).toLowerCase();
+  if(/lindung/.test(f))return'rgb(2,173,0)';
+  if(/terbatas/.test(f))return'rgb(138,242,0)';
+  if(/konversi/.test(f))return'rgb(255,94,255)';
+  if(/taman|suaka|cagar|tahura|pelestarian|buru|wisata|ksa|kpa/.test(f))return'rgb(173,63,255)';
+  if(/produksi/.test(f))return'rgb(255,255,0)';
+  return null;}
+async function readKmlFile(f){
+  if(/\.kmz$/i.test(f.name)){const z=await JSZip.loadAsync(f),k=Object.keys(z.files).find(n=>/\.kml$/i.test(n));
+    if(!k)throw new Error('tidak ada file .kml di dalam KMZ');return z.file(k).async('string');}
+  return f.text();}
+const kmlFiles=[],kmlLabels=L.layerGroup().addTo(map);
+function labelPoint(layer){
+  if(layer.getLatLng)return layer.getLatLng();
+  const parts=layer.getLayers?layer.getLayers():[layer];let best=null,ba=-1;
+  parts.forEach(l=>{if(!l.getBounds)return;const b=l.getBounds(),a=(b.getNorth()-b.getSouth())*(b.getEast()-b.getWest());if(a>ba){ba=a;best=l;}});
+  return best&&(best.getCenter?best.getCenter():best.getBounds().getCenter());}
+inKml.onchange=async e=>{
+  for(const f of [...e.target.files]){
+    try{
+      const gj=toGeoJSON.kml(new DOMParser().parseFromString(await readKmlFile(f),'text/xml')),byF=chkFungsi.checked;
+      const lyr=L.geoJSON(gj,{pane:'kml',renderer:kmlRenderer,
+        style:ft=>{const p=ft.properties,c=byF&&fungsiColor(p);
+          return{stroke:false,fillColor:c||p.fill||'#ffff00',fillOpacity:c?1:(p['fill-opacity']??.4)};},
+        pointToLayer:(ft,ll)=>L.circleMarker(ll,{pane:'kml',renderer:kmlRenderer,radius:5,stroke:false,fillOpacity:1})});
+      if(!lyr.getLayers().length)throw new Error('tidak ada objek yang terbaca');
+      kml.addLayer(lyr);
+      const labels=L.layerGroup();
+      lyr.eachLayer(l=>{const t=fungsiName(l.feature.properties).replace(/</g,'&lt;'),ll=labelPoint(l);
+        if(t&&ll)labels.addLayer(L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="kmlLbl">${t}</div>`})}));});
+      kmlFiles.push({name:f.name,lyr,labels});
+      const bb=lyr.getBounds();if(!bb.contains(map.getCenter()))centerOn(bb.getCenter());
+    }catch(err){alert(`Gagal membaca ${f.name}: ${err.message}`);}
+  }
+  e.target.value='';renderKml();};
+function renderKml(){
+  kmlLabels.clearLayers();if(chkLbl.checked)kmlFiles.forEach(k=>kmlLabels.addLayer(k.labels));
+  const box=document.getElementById('kmlList');box.innerHTML='';
+  kmlFiles.forEach(k=>{const d=document.createElement('div');d.className='kitem';
+    d.innerHTML='<span></span><button title="Hapus file ini">✕</button>';d.firstChild.textContent=k.name;
+    d.lastChild.onclick=()=>{kml.removeLayer(k.lyr);kmlFiles.splice(kmlFiles.indexOf(k),1);renderKml();};
+    box.append(d);});}
+function clearKml(){kml.clearLayers();kmlFiles.length=0;renderKml();}
+setOpacity();
+
+/* ---------- legenda ---------- */
+const PIN='<svg width="10" height="14" viewBox="0 0 10 14"><path d="M5 14C5 14 0 7 0 5a5 5 0 0 1 10 0c0 2-5 9-5 9z" fill="#e3121b"/><circle cx="5" cy="5" r="2" fill="#fff"/></svg>';
+const kw=(k,rgb,t)=>({k,t,sw:`<div class="sw" style="background:rgb(${rgb})" contenteditable>${k}</div>`});
+const SYMS=[
+  {k:'pin',t:'Titik Koordinat',sw:`<div class="sw" style="border:none">${PIN}</div>`},
+  {k:'hatch',t:'Persetujuan Penguasaan Tanah dalam Kawasan Hutan (Perubahan Batas)',sw:'<div class="sw hatch"></div>'},
+  {k:'head',t:'Status Lahan :'},
+  kw('HL','2,173,0','Hutan Lindung'),
+  kw('HPT','138,242,0','Hutan Produksi Terbatas'),
+  kw('HP','255,255,0','Hutan Produksi Tetap'),
+  kw('HPK','255,94,255','Hutan Produksi yang dapat Dikonversi'),
+  kw('KSA/KPA','173,63,255','Kawasan Suaka Alam / Kawasan Pelestarian Alam'),
+  kw('APL','255,255,255','Areal Penggunaan Lain')];
+function addLegend(k){const o=SYMS.find(x=>x.k===k),d=document.createElement('div');d.className='leg';
+  d.innerHTML=o.sw?`${o.sw}<span contenteditable>${o.t}</span>`:`<b contenteditable style="font-size:9pt;letter-spacing:.5px">${o.t}</b>`;
+  const b=document.createElement('button');b.className='rm';b.textContent='×';b.title='Hapus dari keterangan';b.onclick=()=>d.remove();
+  d.append(b);document.getElementById('legend').append(d);}
+function openLegPop(){const L2=document.getElementById('legList');L2.innerHTML='';
+  SYMS.forEach(o=>{const r=document.createElement('div');r.className='lp-row';
+    r.innerHTML=(o.sw||'<div class="sw" style="border:1px dashed #999">Aa</div>')+`<span>${o.k==='head'?'Subjudul: ':''}${o.t}</span>`;
+    r.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
+    r.onclick=()=>addLegend(o.k);L2.append(r);});
+  legPop.hidden=false;}
+['pin','hatch','head','HL','APL'].forEach(addLegend);
+
+/* ---------- menu & crosshair ---------- */
+function toggleMenu(){document.body.classList.toggle('menu-open');}
+if(innerWidth>800)document.body.classList.add('menu-open');
+function placeCross(){const b=holeBox(),c=document.getElementById('cross');c.style.left=(b.x+b.w/2)+'px';c.style.top=(b.y+b.h/2)+'px';}
+function addAtCross(){const b=holeBox();openEdit(addMarker(map.containerPointToLatLng([b.x+b.w/2,b.y+b.h/2])));}
+placeCross();
+
+/* ---------- layer bawaan (data/*.js) ---------- */
+map.createPane('kh').style.zIndex=420;
+const lblPane=map.createPane('lbl');lblPane.style.zIndex=460;lblPane.style.pointerEvents='none';
+const khOp=()=>Math.min(100,Math.max(0,+inKhOp.value||0))/100;
+const base={
+  kh:L.geoJSON(null,{pane:'kh',renderer:L.canvas({pane:'kh'}),interactive:false,
+    style:ft=>({stroke:false,fillColor:fungsiColor(ft.properties)||'#999',fillOpacity:khOp()})}),
+  khLbl:L.layerGroup(),dsLbl:L.layerGroup()};
+const txtIcon=(t,c)=>L.divIcon({className:'',iconSize:[0,0],html:`<div class="${c}">${String(t).replace(/</g,'&lt;')}</div>`});
+const bbox=r=>{let a=[180,90,-180,-90];r.forEach(([x,y])=>{if(x<a[0])a[0]=x;if(y<a[1])a[1]=y;if(x>a[2])a[2]=x;if(y>a[3])a[3]=y;});return a;};
+const hit=(a,R)=>!(a[0]>R[2]||a[2]<R[0]||a[1]>R[3]||a[3]<R[1]);
+function prep(gj,field){return (gj?gj.features:[]).map(f=>{const g=f.geometry,t=f.properties[field];if(!g||!t)return null;
+  const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+  const rings=polys.map(p=>({r:p[0],bb:bbox(p[0])}));if(!rings.length)return null;
+  const bb=rings.reduce((a,x)=>[Math.min(a[0],x.bb[0]),Math.min(a[1],x.bb[1]),Math.max(a[2],x.bb[2]),Math.max(a[3],x.bb[3])],[180,90,-180,-90]);
+  return{t,rings,bb};}).filter(Boolean);}
+// potong poligon dengan kotak tampilan (Sutherland–Hodgman), lalu cari titik tengah bagian yang terlihat
+function clipRing(r,[x0,y0,x1,y1]){let out=r;
+  const E=[[p=>p[0]>=x0,(a,b)=>[x0,a[1]+(b[1]-a[1])*(x0-a[0])/(b[0]-a[0])]],[p=>p[0]<=x1,(a,b)=>[x1,a[1]+(b[1]-a[1])*(x1-a[0])/(b[0]-a[0])]],
+           [p=>p[1]>=y0,(a,b)=>[a[0]+(b[0]-a[0])*(y0-a[1])/(b[1]-a[1]),y0]],[p=>p[1]<=y1,(a,b)=>[a[0]+(b[0]-a[0])*(y1-a[1])/(b[1]-a[1]),y1]]];
+  for(const[ins,cut]of E){const inp=out;out=[];if(!inp.length)break;let prev=inp[inp.length-1];
+    for(const cur of inp){if(ins(cur)){if(!ins(prev))out.push(cut(prev,cur));out.push(cur);}else if(ins(prev))out.push(cut(prev,cur));prev=cur;}}
+  return out;}
+function centroid(r){let A=0,cx=0,cy=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const f=r[j][0]*r[i][1]-r[i][0]*r[j][1];A+=f;cx+=(r[j][0]+r[i][0])*f;cy+=(r[j][1]+r[i][1])*f;}
+  return Math.abs(A)>1e-14?{a:Math.abs(A/2),x:cx/(3*A),y:cy/(3*A)}:null;}
+const KH_F=prep(window.KAWASAN_HUTAN,'symbol_F'),DS_F=prep(window.DESA,'NAMOBJ');
+function relabel(){
+  const b=holeBox(),nw=map.containerPointToLatLng([b.x,b.y]),se=map.containerPointToLatLng([b.x+b.w,b.y+b.h]);
+  const R=[nw.lng,se.lat,se.lng,nw.lat],va=(R[2]-R[0])*(R[3]-R[1]);
+  [['khLbl','chkKhLbl',KH_F,'lblKH'],['dsLbl','chkDsLbl',DS_F,'lblDS']].forEach(([g,chk,feats,cls])=>{
+    base[g].clearLayers();if(!document.getElementById(chk).checked)return;
+    feats.forEach(f=>{if(!hit(f.bb,R))return;let best=null;
+      f.rings.forEach(x=>{if(!hit(x.bb,R))return;const c=centroid(clipRing(x.r,R));if(c&&(!best||c.a>best.a))best=c;});
+      if(best&&best.a>va*0.005)base[g].addLayer(L.marker([best.y,best.x],{pane:'lbl',interactive:false,keyboard:false,icon:txtIcon(f.t,cls)}));});});}
+function syncBase(){
+  [['kh','chkKh'],['khLbl','chkKhLbl'],['dsLbl','chkDsLbl']].forEach(([k,id])=>document.getElementById(id).checked?base[k].addTo(map):base[k].remove());
+  base.kh.setStyle({fillOpacity:khOp()});relabel();}
+if(window.KAWASAN_HUTAN)base.kh.addData(window.KAWASAN_HUTAN);
+const miss=[!window.KAWASAN_HUTAN&&'data/kawasan_hutan.js',!window.DESA&&'data/desa.js'].filter(Boolean);
+if(miss.length)alert('File data tidak ditemukan: '+miss.join(', ')+'. Pastikan folder data/ berada di samping index.html.');
+map.on('moveend',relabel);
+syncBase();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+function refresh(){drawScale();drawGrid();updateInset();}
+map.on('move zoom',()=>{drawScale();drawGrid();});
+map.on('moveend zoomend',updateInset);
+map.whenReady(()=>{applyScale();addMarker([-2.60978,119.015892]);centerOn([-2.60978,119.015892]);refresh();});
+</script>
+<div id="legPop" hidden>
+  <div class="lp-head">Klik simbol untuk menambahkan <button onclick="legPop.hidden=true">×</button></div>
+  <div id="legList"></div>
+</div>
+</body>
+</html>
