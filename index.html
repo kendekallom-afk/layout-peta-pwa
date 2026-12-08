@@ -13,7 +13,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:#555;font-family:Arial,Helvetica,sans-serif}
 #wrap{padding:20px;overflow:auto}
-#page{position:relative;width:297mm;height:210mm;margin:auto;background:#fff;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#pageStage{position:relative;margin:0 auto}
+#page{position:relative;width:297mm;height:210mm;margin:0;background:#fff;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;transform-origin:top left}
 #map{position:absolute;inset:0;background:#fff}
 /* lubang peta: box-shadow putih raksasa = mask */
 #hole{position:absolute;left:14mm;top:12mm;width:196mm;height:186mm;box-shadow:0 0 0 500mm #fff;outline:.35mm solid #000;pointer-events:none;z-index:500}
@@ -52,6 +53,10 @@ table{border-collapse:collapse;font-size:7pt}td{padding:.3mm 1mm;vertical-align:
 .edit{font-size:12px;line-height:1.9}.edit input:not([type=radio]){width:140px}.edit button{margin-top:6px}
 .titik .leaflet-tooltip,.lbl{background:#ffffc0;border:.3mm solid #555;border-radius:0;font-size:8pt;padding:1.5mm 2.5mm;box-shadow:none;white-space:pre}
 #menuBtn{position:fixed;top:10px;left:10px;z-index:3001;width:42px;height:42px;font-size:20px;border:none;border-radius:8px;background:#222;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:pointer}
+#layoutZoom{position:fixed;top:10px;right:10px;z-index:3000;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#layoutZoom button{width:44px;height:42px;border:0;border-radius:5px;background:#222;color:#fff;font-size:25px;line-height:1;cursor:pointer;touch-action:manipulation}
+#layoutZoom button:active{background:#444}
+#layoutZoomValue{min-width:42px;text-align:center;font-size:11px;font-weight:bold}
 #toolbar{position:fixed;top:0;left:0;bottom:0;width:250px;z-index:3002;background:#222;color:#eee;padding:10px;overflow-y:auto;font-size:13px;transform:translateX(-100%);transition:transform .2s}
 body.menu-open #toolbar{transform:none}
 body.menu-open #wrap{margin-left:250px}
@@ -72,12 +77,17 @@ body.menu-open #wrap{margin-left:250px}
 #cross{position:absolute;z-index:505;pointer-events:none;transform:translate(-50%,-50%);line-height:0}
 #fabAdd{position:fixed;right:16px;bottom:16px;z-index:2999;padding:12px 18px;border-radius:24px;border:none;background:#e3121b;color:#fff;font-size:15px;font-weight:bold;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer}
 @media(max-width:800px){body.menu-open #wrap{margin-left:0}#wrap{padding:60px 10px 80px}}
-@media print{#menuBtn,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}}
+@media print{#menuBtn,#layoutZoom,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}#pageStage{width:297mm!important;height:210mm!important;margin:0!important}#page{transform:none!important}}
 @media print{#toolbar{display:none}body{background:#fff}#wrap{padding:0}#page{margin:0}}
 </style>
 </head>
 <body>
 <button id="menuBtn" onclick="toggleMenu()" title="Menu">☰</button>
+<div id="layoutZoom" aria-label="Zoom tampilan layout peta">
+  <button type="button" onclick="changeLayoutZoom(1)" aria-label="Perbesar tampilan layout" title="Perbesar layout">+</button>
+  <output id="layoutZoomValue" aria-live="polite">100%</output>
+  <button type="button" onclick="changeLayoutZoom(-1)" aria-label="Perkecil tampilan layout" title="Perkecil layout">−</button>
+</div>
 <div id="toolbar">
   <div class="tb-head">Layout Peta <button onclick="toggleMenu()" title="Sembunyikan menu">«</button></div>
   <fieldset><legend>Peta</legend>
@@ -110,7 +120,7 @@ body.menu-open #wrap{margin-left:250px}
 </div>
 <button id="fabAdd" onclick="addAtCross()">📍 Add Point</button>
 
-<div id="wrap"><div id="page">
+<div id="wrap"><div id="pageStage"><div id="page">
   <div id="map"></div>
   <div id="hole"></div>
   <svg id="grid"></svg>
@@ -152,7 +162,7 @@ body.menu-open #wrap{margin-left:250px}
       <div class="ibox" id="insetLeg"><span class="redsq"></span><i contenteditable>Area Lokasi yang dipetakan</i></div>
     </div>
   </div>
-</div></div>
+</div></div></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
@@ -162,6 +172,18 @@ body.menu-open #wrap{margin-left:250px}
 <script src="data/desa.js"></script>
 <script>
 const MM = 96/25.4, M_PER_PX = 0.0254/96;
+let layoutZoomScale=1;
+function setLayoutZoom(scale){
+  const page=document.getElementById('page'),stage=document.getElementById('pageStage');
+  layoutZoomScale=Math.max(.25,Math.min(2,scale));
+  page.style.transform=`scale(${layoutZoomScale})`;
+  stage.style.width=`${page.offsetWidth*layoutZoomScale}px`;
+  stage.style.height=`${page.offsetHeight*layoutZoomScale}px`;
+  document.getElementById('layoutZoomValue').textContent=`${Math.round(layoutZoomScale*100)}%`;
+}
+function changeLayoutZoom(direction){setLayoutZoom(layoutZoomScale+direction*.1);}
+const initialPageWidth=document.getElementById('page').offsetWidth;
+setLayoutZoom(innerWidth<=800?Math.min(1,(innerWidth-20)/initialPageWidth):1);
 const gsat = () => L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{subdomains:'0123',maxNativeZoom:20,maxZoom:23});
 const map = L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.25,wheelPxPerZoomLevel:120,maxZoom:23})
   .setView([-2.60978,119.015892],18);
