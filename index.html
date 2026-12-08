@@ -19,10 +19,10 @@ body.layout-mode #btnMode{background:#e3121b}
 #page{position:relative;width:297mm;height:210mm;margin:0;background:#fff;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;transform-origin:top left}
 #map{position:absolute;inset:0;background:#fff}
 /* lubang peta: box-shadow putih raksasa = mask */
-#hole{position:absolute;left:14mm;top:12mm;width:196mm;height:186mm;box-shadow:0 0 0 500mm #fff;outline:.35mm solid #000;pointer-events:none;z-index:500}
+#hole{position:absolute;left:10.5mm;top:10mm;width:194mm;height:190mm;box-shadow:0 0 0 500mm #fff;outline:.35mm solid #000;pointer-events:none;z-index:500}
 #frame{position:absolute;inset:5mm;border:.35mm solid #000;pointer-events:none;z-index:501}
 #grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:502;font-size:7pt}
-#side{position:absolute;left:214mm;top:12mm;width:78mm;height:186mm;border:.35mm solid #000;background:#fff;z-index:503;display:flex;flex-direction:column;font-size:7.5pt}
+#side{position:absolute;left:210mm;top:10mm;width:78mm;height:190mm;border:.35mm solid #000;background:#fff;z-index:503;display:flex;flex-direction:column;font-size:7.5pt}
 .box{border-bottom:.3mm solid #000;padding:2mm 3mm}
 .c{text-align:center}
 h1{font-size:13pt;margin:0 0 1.5mm}
@@ -78,6 +78,11 @@ body.menu-open #wrap{margin-left:250px}
 .lblDS{font-family:"Times New Roman",Times,serif;font-style:italic;font-size:8px}
 #cross{position:absolute;z-index:505;pointer-events:none;transform:translate(-50%,-50%);line-height:0}
 #fabAdd{position:fixed;right:16px;bottom:16px;z-index:2999;padding:12px 18px;border-radius:24px;border:none;background:#e3121b;color:#fff;font-size:15px;font-weight:bold;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer}
+#scalebar{
+  display:block;
+  margin-left:auto;
+  margin-right:auto;
+}
 @media(max-width:800px){body.menu-open #wrap{margin-left:0}#wrap{padding:60px 10px 80px}}
 @media print{#menuBtn,#layoutZoom,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}#pageStage{width:297mm!important;height:210mm!important;margin:0!important}#page{transform:none!important}}
 @media print{#wrap{position:static!important;overflow:visible!important}}
@@ -136,7 +141,7 @@ body.menu-open #wrap{margin-left:250px}
   <div id="side">
     <div class="box c">
       <h1 contenteditable>PETA HASIL TELAAHAN</h1>
-      <div contenteditable>STATUS LAHAN [NAMA PEMOHON]<br>KELURAHAN ... KECAMATAN ...<br>KABUPATEN ... PROVINSI ...</div>
+      <div contenteditable>STATUS LAHAN [NAMA PEMOHON]<br>KELURAHAN ... KECAMATAN ...<br>KABUPATEN MAMUJU PROVINSI SULAWESI BARAT</div>
       <svg width="16mm" height="16mm" viewBox="-20 -24 40 48" style="margin-top:2mm">
         <text y="-17" text-anchor="middle" font-size="7">U</text>
         <polygon points="0,-14 4,0 0,14 -4,0" fill="#000"/>
@@ -146,24 +151,26 @@ body.menu-open #wrap{margin-left:250px}
         <text x="-19" y="2.5" text-anchor="middle" font-size="7">B</text>
         <text x="19" y="2.5" text-anchor="middle" font-size="7">T</text>
       </svg>
-      <div style="font-size:10pt;margin:1mm 0">SKALA 1:<span id="scaleTxt"></span></div>
-      <svg id="scalebar" width="68mm" height="9mm"></svg>
-      <table style="margin-top:1.5mm;text-align:left" contenteditable>
+      <div style="font-size:10pt;margin:1mm 0; text-align:center;">SKALA 1:<span id="scaleTxt"></span></div>
+<div style="width: 100%; display: flex; justify-content: center;">
+  <svg id="scalebar" width="68mm" height="9mm" style="display: block;"></svg>
+</div>
+      <table style="margin-top:0.1mm;text-align:left" contenteditable>
         <tr><td>Proyeksi</td><td>: Universal Transverse Mercator (UTM) Zone 50S</td></tr>
         <tr><td>Sistem Grid</td><td>: Grid Geografi</td></tr>
         <tr><td>Datum</td><td>: WGS 84</td></tr>
       </table>
     </div>
-    <div class="box" contenteditable>Lampiran Surat ...<br>Nomor :<br>Tanggal :</div>
+    <div class="box" contenteditable>Lampiran Surat Kepala Dinas LHK Prov. Sulawesi Barat<br>Nomor :<br>Tanggal :</div>
     <div class="box">
       <b id="legTitle" title="Klik untuk menambah simbol" onclick="openLegPop()">KETERANGAN</b>
       <div id="legend"></div>
     </div>
-    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>1. ...<br>2. ...</div>
+    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>1. ...<br>2. Peta Perkembangan Pengukuhan Kawasan Hutan Provinsi Sulawesi Barat sampai dengan tahun 2025 (Lampiran Keputusan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor 10790 Tahun 2025 tanggal 12 November 2025)</div>
     <div id="insetWrap">
       <div id="inset"></div>
       <svg id="insetGrid"></svg>
-      <div class="ibox" id="insetTitle" contenteditable>PETA INDEX KABUPATEN ...<br>SKALA 1 : 2.000.000</div>
+      <div class="ibox" id="insetTitle" contenteditable>PETA INDEX KABUPATEN MAMUJU<br>SKALA 1 : 2.000.000</div>
       <div class="ibox" id="insetLeg"><span class="redsq"></span><i contenteditable>Area Lokasi yang dipetakan</i></div>
     </div>
   </div>
@@ -245,11 +252,15 @@ function drawScale(){
   document.getElementById('scaleTxt').textContent=S.toLocaleString('id-ID');
   const target=55*MM*m, p=Math.pow(10,Math.floor(Math.log10(target)));
   const nice=[5,2,1].map(k=>k*p).find(v=>v<=target);
-  const w=nice/m, x0=8, n=4; let s='';
+    const w=nice/m, x0=8, n=4; let s='';
+  // Hitung titik tengah SVG (lebar 68mm diubah ke pixel)
+  const svgWidth = 68 * MM; 
+  const centerX = svgWidth / 2;
   for(let i=0;i<n;i++) s+=`<rect x="${x0+i*w/n}" y="12" width="${w/n}" height="6" fill="${i%2?'#fff':'#000'}" stroke="#000"/>`;
   [0,nice/2,nice].forEach((v,i)=>s+=`<text x="${x0+i*w/2}" y="9" font-size="8" text-anchor="middle">${+v.toFixed(2)}</text>`);
   s+=`<text x="${x0+w+3}" y="18" font-size="7" font-style="italic">Meter</text>`;
-  document.getElementById('scalebar').innerHTML=s;
+    // Geser seluruh gambar ke tengah
+  document.getElementById('scalebar').innerHTML = `<g transform="translate(${centerX - (x0 + w/2)}, 0)">${s}</g>`;
 }
 
 function drawGrid(){
