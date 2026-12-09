@@ -7,10 +7,10 @@
 //    kalau tidak ada respons dalam TIMEOUT_MS pakai cache
 // Tile Google tidak di-cache (selalu langsung dari internet).
 // ============================================================
-const CACHE = 'layout-peta-v3';   // naikkan hanya jika daftar ASSETS berubah
+const CACHE = 'layout-peta-v7';   // naikkan hanya jika daftar ASSETS berubah
 const MIN_MBPS = 1;
 const TIMEOUT_MS = 5000;
-const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'data/kawasan_hutan.js', 'data/desa.js'];
+const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'data/kawasan_hutan.js', 'data/desa.js', 'data/apl.js', 'data/tora.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
