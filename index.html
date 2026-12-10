@@ -228,7 +228,6 @@ table {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="data/kawasan_hutan.js"></script>
 <script src="data/desa.js"></script>
-<script src="data/apl.js"></script>
 <script src="data/tora.js"></script>
 <script>
 const MM = 96/25.4, M_PER_PX = 0.0254/96;
@@ -311,23 +310,53 @@ function drawScale(){
   document.getElementById('scalebar').innerHTML = `<g transform="translate(${centerX - (x0 + w/2)}, 0)">${s}</g>`;
 }
 
+function updateGridSys(){const td=document.getElementById('gridSysTxt');if(!td)return;
+  const D={dd:': Grid Geografi (DD)',dms:': Grid Geografi (DMS)',utm:': Grid UTM'},cur=td.textContent.trim();
+  if(cur===': Grid Geografi'||Object.values(D).includes(cur))td.textContent=D[coordFmt];}
+function dmsLabel(v,isLat,sec){
+  const h=isLat?(v<0?'S':'N'):(v<0?'W':'E'),f=sec<1?10:1,tt=Math.round(Math.abs(v)*3600*f)/f,d=Math.floor(tt/3600),m=Math.floor((tt-d*3600)/60),sc=tt-d*3600-m*60;
+  if(sec%3600===0)return `${d}°${h}`;
+  if(sec%60===0)return `${d}°${m}'${h}`;
+  return `${d}°${m}'${sc.toFixed(sec<1?1:0)}"${h}`;}
+// grid mengikuti format koordinat titik: DD (derajat desimal), DMS, atau UTM (meter)
 function drawGrid(){
-  const b=holeBox(), lines=document.getElementById('chkGrid').checked;
-  const nw=map.containerPointToLatLng([b.x,b.y]), se=map.containerPointToLatLng([b.x+b.w,b.y+b.h]);
-  const steps=[.0001,.0002,.0005,.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5];
-  const st=steps.find(s=>(se.lng-nw.lng)/s<=6)||5, dec=(String(st).split('.')[1]||'').length;
-  const t=1.5*MM; let s='';
-  for(let i=Math.ceil(nw.lng/st);i*st<=se.lng;i++){
-    const v=(i*st).toFixed(dec), x=map.latLngToContainerPoint([nw.lat,i*st]).x;
-    s+=`<line x1="${x}" y1="${b.y-t}" x2="${x}" y2="${b.y}" stroke="red" stroke-width="1.5"/><line x1="${x}" y1="${b.y+b.h}" x2="${x}" y2="${b.y+b.h+t}" stroke="red" stroke-width="1.5"/>`;
-    s+=`<text x="${x}" y="${b.y-t-2}" text-anchor="middle">${v}</text><text x="${x}" y="${b.y+b.h+t+9}" text-anchor="middle">${v}</text>`;
-    if(lines) s+=`<line x1="${x}" y1="${b.y}" x2="${x}" y2="${b.y+b.h}" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>`;
-  }
-  for(let i=Math.ceil(se.lat/st);i*st<=nw.lat;i++){
-    const v=(i*st).toFixed(dec), y=map.latLngToContainerPoint([i*st,nw.lng]).y, xl=b.x-t-2, xr=b.x+b.w+t+2;
-    s+=`<line x1="${b.x-t}" y1="${y}" x2="${b.x}" y2="${y}" stroke="red" stroke-width="1.5"/><line x1="${b.x+b.w}" y1="${y}" x2="${b.x+b.w+t}" y2="${y}" stroke="red" stroke-width="1.5"/>`;
-    s+=`<text transform="translate(${xl},${y}) rotate(-90)" text-anchor="middle">${v}</text><text transform="translate(${xr},${y}) rotate(90)" text-anchor="middle">${v}</text>`;
-    if(lines) s+=`<line x1="${b.x}" y1="${y}" x2="${b.x+b.w}" y2="${y}" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>`;
+  updateGridSys();
+  const b=holeBox(),lines=document.getElementById('chkGrid').checked,t=1.5*MM,fmt=coordFmt;
+  const nw=map.containerPointToLatLng([b.x,b.y]),se=map.containerPointToLatLng([b.x+b.w,b.y+b.h]);
+  const tick=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="red" stroke-width="1.5"/>`;
+  const gline=(x1,y1,x2,y2)=>lines?`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>`:'';
+  // garis tegak (bujur / easting): xt = titik potong di tepi atas, xb = di tepi bawah
+  const vMark=(xt,xb,label)=>{let r='';
+    if(xt!=null){r+=tick(xt,b.y-t,xt,b.y)+`<text x="${xt}" y="${b.y-t-2}" text-anchor="middle">${label}</text>`;}
+    if(xb!=null){r+=tick(xb,b.y+b.h,xb,b.y+b.h+t)+`<text x="${xb}" y="${b.y+b.h+t+9}" text-anchor="middle">${label}</text>`;}
+    if(xt!=null&&xb!=null)r+=gline(xt,b.y,xb,b.y+b.h);return r;};
+  // garis datar (lintang / northing): yl = titik potong di tepi kiri, yr = di tepi kanan
+  const hMark=(yl,yr,label)=>{let r='';
+    if(yl!=null){r+=tick(b.x-t,yl,b.x,yl)+`<text transform="translate(${b.x-t-2},${yl}) rotate(-90)" text-anchor="middle">${label}</text>`;}
+    if(yr!=null){r+=tick(b.x+b.w,yr,b.x+b.w+t,yr)+`<text transform="translate(${b.x+b.w+t+2},${yr}) rotate(90)" text-anchor="middle">${label}</text>`;}
+    if(yl!=null&&yr!=null)r+=gline(b.x,yl,b.x+b.w,yr);return r;};
+  const inX=x=>x>=b.x-.5&&x<=b.x+b.w+.5?x:null, inY=y=>y>=b.y-.5&&y<=b.y+b.h+.5?y:null;
+  let s='';
+  if(fmt==='utm'){
+    const c=map.containerPointToLatLng([b.x+b.w/2,b.y+b.h/2]),zone=Math.floor((c.lng+180)/6)+1,def=utmDef(zone,c.lat<0?'S':'N');
+    const toU=(lng,lat)=>proj4('EPSG:4326',def,[lng,lat]);
+    const cs=[[nw.lng,nw.lat],[se.lng,nw.lat],[nw.lng,se.lat],[se.lng,se.lat],[c.lng,nw.lat],[c.lng,se.lat],[nw.lng,c.lat],[se.lng,c.lat]].map(q=>toU(q[0],q[1]));
+    const E0=Math.min(...cs.map(q=>q[0])),E1=Math.max(...cs.map(q=>q[0])),N0=Math.min(...cs.map(q=>q[1])),N1=Math.max(...cs.map(q=>q[1]));
+    const STEPS=[10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000,20000,25000,50000,100000,200000,500000];
+    const st=STEPS.find(v=>Math.max(E1-E0,N1-N0)/v<=6)||500000,pad=st*2;
+    const P=(e,n)=>{const q=proj4(def,'EPSG:4326',[e,n]);return map.latLngToContainerPoint([q[1],q[0]]);};
+    for(let i=Math.ceil(E0/st);i*st<=E1;i++){const e=i*st,p1=P(e,N0-pad),p2=P(e,N1+pad),k=(p2.x-p1.x)/(p2.y-p1.y);
+      s+=vMark(inX(p1.x+(b.y-p1.y)*k),inX(p1.x+(b.y+b.h-p1.y)*k),String(e));}
+    for(let i=Math.ceil(N0/st);i*st<=N1;i++){const n=i*st,p1=P(E0-pad,n),p2=P(E1+pad,n),k=(p2.y-p1.y)/(p2.x-p1.x);
+      s+=hMark(inY(p1.y+(b.x-p1.x)*k),inY(p1.y+(b.x+b.w-p1.x)*k),String(n));}
+  }else{
+    let st,lab;
+    if(fmt==='dms'){const SEC=[.5,1,2,5,10,20,30,60,120,300,600,1200,1800,3600,7200,18000];
+      const sec=SEC.find(v=>(se.lng-nw.lng)*3600/v<=6)||18000;st=sec/3600;lab=(v,isLat)=>dmsLabel(v,isLat,sec);}
+    else{const D=[.0001,.0002,.0005,.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5];
+      st=D.find(v=>(se.lng-nw.lng)/v<=6)||5;const dec=(String(st).split('.')[1]||'').length;lab=v=>v.toFixed(dec);}
+    for(let i=Math.ceil(nw.lng/st);i*st<=se.lng;i++){const x=map.latLngToContainerPoint([nw.lat,i*st]).x;s+=vMark(x,x,lab(i*st,false));}
+    for(let i=Math.ceil(se.lat/st);i*st<=nw.lat;i++){const y=map.latLngToContainerPoint([i*st,nw.lng]).y;s+=hMark(y,y,lab(i*st,true));}
   }
   document.getElementById('grid').innerHTML=s;
 }
@@ -369,15 +398,16 @@ const pin=L.divIcon({className:'',iconSize:[20,28],iconAnchor:[10,28],tooltipAnc
 const pts=[];let coordFmt='dd';
 const numIcon=n=>L.divIcon({className:'',iconSize:[26,36],iconAnchor:[13,36],popupAnchor:[0,-32],
   html:`<svg width="26" height="36" viewBox="0 0 10 14"><path d="M5 13.8C5 13.8 .2 7.3 .2 5a4.8 4.8 0 0 1 9.6 0c0 2.3-4.8 8.8-4.8 8.8z" fill="#e3121b" stroke="#fff" stroke-width=".4"/><circle cx="5" cy="5" r="3.3" fill="#fff"/><text x="5" y="6.5" text-anchor="middle" font-size="${n>9?3.2:4.2}" font-weight="bold" font-family="Arial">${n}</text></svg>`});
-function addMarker(ll){
+function addMarker(ll,label){
   const m=L.marker(ll,{icon:pin,draggable:true}).addTo(map);
-  m.fmt='dd';pts.push(m);
+  m.fmt='dd';m.label=label||'';pts.push(m);
   m.on('click',()=>openEdit(m));m.on('dragend',renderPoints);
   renderPoints();return m;}
 function removePoint(m){m.remove();pts.splice(pts.indexOf(m),1);renderPoints();}
 function refreshTip(){renderPoints();}
+function setCoordFmt(f){coordFmt=f;selCoord.value=f;renderPoints();}
 function renderPoints(){
-  setTimeout(relabel,0);
+  setTimeout(()=>{relabel();drawGrid();},0);
   pts.forEach((m,i)=>m.setIcon(numIcon(i+1)));
   const T=document.getElementById('ptTable'),f=coordFmt,pos=selPos.value;
   if(!pts.length||pos==='none'){T.hidden=true;return;}
@@ -413,7 +443,7 @@ function openEdit(m){
   q('.ok').onclick=()=>{const t=q('[name=f]:checked').value,A=q('[name=a]').value,B=q('[name=b]').value;
     const ll=t==='utm'?fromUTM(+q('[name=z]').value,q('[name=hs]').value,+A,+B):t==='dms'?[parseDMS(A),parseDMS(B)]:[+A,+B];
     if(ll.some(v=>isNaN(v))||Math.abs(ll[0])>90||Math.abs(ll[1])>180){alert('Koordinat tidak valid');return;}
-    m.fmt=t;coordFmt=t;m.setLatLng(ll);refreshTip(m);map.closePopup();centerOn(ll);};
+    m.fmt=t;coordFmt=t;selCoord.value=t;m.setLatLng(ll);refreshTip(m);map.closePopup();centerOn(ll);};
   q('.del').onclick=()=>{map.closePopup();removePoint(m);};
   L.popup({minWidth:200}).setLatLng(m.getLatLng()).setContent(d).openOn(map);
 }
@@ -426,7 +456,12 @@ const kmlRenderer=L.canvas({pane:'kml'});
 function fungsiName(p){
   const d=String((p.description&&(p.description.value||p.description))||''),m=d.match(/Fungsi_Kaw<\/td>\s*<td>([^<]*)/i);
   return String((m&&m[1])||p.Fungsi_Kaw||p.name||'').trim();}
-function fungsiColor(p){const f=fungsiName(p).toLowerCase();
+const KODE_WARNA={HL:'rgb(2,173,0)',HPT:'rgb(138,242,0)',HP:'rgb(255,255,0)',HPK:'rgb(255,94,255)',
+  TN:'rgb(173,63,255)',TWA:'rgb(173,63,255)',TWAL:'rgb(173,63,255)',TB:'rgb(173,63,255)',SM:'rgb(173,63,255)',CA:'rgb(173,63,255)',
+  TAHURA:'rgb(173,63,255)',KSA:'rgb(173,63,255)',KPA:'rgb(173,63,255)'};
+function fungsiColor(p){const kode=String(p.symbol_F||'').trim().toUpperCase();
+  if(kode)return KODE_WARNA[kode]||null;                     // data baru: warna dari kode symbol_F (APL/lainnya tidak diwarnai)
+  const f=fungsiName(p).toLowerCase();
   if(/lindung/.test(f))return'rgb(2,173,0)';
   if(/terbatas/.test(f))return'rgb(138,242,0)';
   if(/konversi/.test(f))return'rgb(255,94,255)';
@@ -472,11 +507,10 @@ function clearKml(){kml.clearLayers();kmlFiles.length=0;renderKml();}
 setOpacity();
 
 /* ---------- legenda ---------- */
-const PIN='<svg width="10" height="12" viewBox="0 0 10 12"><path d="M5 14C5 14 0 7 0 5a5 5 0 0 1 10 0c0 2-5 9-5 9z" fill="#e3121b"/><circle cx="5" cy="5" r="2" fill="#fff"/></svg>';
+const PIN='<svg width="10" height="12" viewBox="0 0 10 12"><path d="M5 12C5 12 0 7 0 5a5 5 0 0 1 10 0c0 2-5 7-5 7z" fill="#e3121b"/><circle cx="5" cy="5" r="2" fill="#fff"/></svg>';
 const kw=(k,rgb,t)=>({k,t,sw:`<div class="sw" style="background:rgb(${rgb})" contenteditable>${k}</div>`});
 const SYMS=[
-  {k:'pin',t:'Titik Koordinat',sw:`<div class="sw" style="border:none">${PIN}</div>`},
-  {k:'tora',t:'Area TORA',sw:'<div class="sw hatch"></div>'},
+  {k:'pin',t:'Titik Koordinat a.n.',sw:`<div class="sw" style="border:none">${PIN}</div>`},
   {k:'hatch',t:'Persetujuan Penguasaan Tanah dalam Kawasan Hutan (Perubahan Batas)',sw:'<div class="sw hatch"></div>'},
   {k:'head',t:'Status Lahan :'},
   kw('HL','2,173,0','Hutan Lindung'),
@@ -495,7 +529,7 @@ function openLegPop(){const L2=document.getElementById('legList');L2.innerHTML='
     r.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
     r.onclick=()=>addLegend(o.k);L2.append(r);});
   legPop.hidden=false;}
-['pin','tora','hatch','head','HL','APL'].forEach(addLegend);
+['pin','hatch','head','HL','APL'].forEach(addLegend);
 
 /* ---------- menu & crosshair ---------- */
 function toggleMenu(){document.body.classList.toggle('menu-open');}
@@ -553,10 +587,10 @@ function clipRing(r,[x0,y0,x1,y1]){let out=r;
   return out;}
 function centroid(r){let A=0,cx=0,cy=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const f=r[j][0]*r[i][1]-r[i][0]*r[j][1];A+=f;cx+=(r[j][0]+r[i][0])*f;cy+=(r[j][1]+r[i][1])*f;}
   return Math.abs(A)>1e-14?{a:Math.abs(A/2),x:cx/(3*A),y:cy/(3*A)}:null;}
-const KH_F=prep(window.KAWASAN_HUTAN,'symbol_F'),APL_F=prep(window.APL,'symbol_F'),DS_F=prep(window.DESA,'NAMOBJ');
+const KH_F=prep(window.KAWASAN_HUTAN,'symbol_F'),DS_F=prep(window.DESA,'NAMOBJ');
 // ukuran teks label untuk cek tabrakan
 const mctx=document.createElement('canvas').getContext('2d');
-const LBL={lblKH:{font:'900 15px "Arial Black", Arial, sans-serif',h:19},lblDS:{font:'italic 8px "Times New Roman", Times, serif',h:11}};
+const LBL={lblKH:{font:'900 15px "Arial Black", Arial, sans-serif',h:23},lblDS:{font:'italic 8px "Times New Roman", Times, serif',h:13}};
 function textSize(t,cls){mctx.font=LBL[cls].font;return{w:mctx.measureText(t).width+4,h:LBL[cls].h};}
 function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];
   if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
@@ -578,34 +612,151 @@ function relabel(){
   const T=document.getElementById('ptTable');
   if(T&&!T.hidden)used.push({x0:T.offsetLeft,x1:T.offsetLeft+T.offsetWidth,y0:T.offsetTop,y1:T.offsetTop+T.offsetHeight});
   // label kawasan diproses lebih dulu (prioritas), lalu desa
-  [['khLbl','chkKhLbl',[...KH_F,...APL_F],'lblKH'],['dsLbl','chkDsLbl',DS_F,'lblDS']].forEach(([g,chk,feats,cls])=>{
+  [['khLbl','chkKhLbl',KH_F,'lblKH'],['dsLbl','chkDsLbl',DS_F,'lblDS']].forEach(([g,chk,feats,cls])=>{
     base[g].clearLayers();if(!document.getElementById(chk).checked)return;
-    const cands=[];
+    const cands=[],done=new Set();   // done: kode kawasan yang labelnya sudah terpasang (1 label per kode)
     feats.forEach(f=>{if(!hit(f.bb,R))return;let best=null;
       f.rings.forEach(x=>{if(!hit(x.bb,R))return;const cr=clipRing(x.r,R),c=centroid(cr);if(c&&(!best||c.a>best.a)){c.ring=cr;c.feature=f;best=c;}});
       if(best&&best.a>va*0.002)cands.push({t:f.t,c:best,priority:f.t==='APL'?0:1});});
     cands.sort((p,q)=>q.priority-p.priority||q.c.a-p.c.a);                            // area terlihat terbesar didahulukan
-    cands.forEach(k=>{const sz=textSize(k.t,cls),p0=map.latLngToContainerPoint([k.c.y,k.c.x]);
+    cands.forEach(k=>{if(g==='khLbl'&&done.has(k.t))return;const sz=textSize(k.t,cls),p0=map.latLngToContainerPoint([k.c.y,k.c.x]);
       for(const[ox,oy]of OFFS){const x=p0.x+ox*sz.w,y=p0.y+oy*sz.h;
         const box={x0:x-sz.w/2,x1:x+sz.w/2,y0:y-sz.h/2,y1:y+sz.h/2};
         if(box.x0<b.x+2||box.x1>b.x+b.w-2||box.y0<b.y+2||box.y1>b.y+b.h-2)continue;   // harus di dalam bingkai peta
         const ll=map.containerPointToLatLng([x,y]);
         if(!inRing(ll.lng,ll.lat,k.c.ring)||!insideFeature(ll.lng,ll.lat,k.c.feature))continue; // di dalam bagian terlihat dan geometri asli
         if(used.some(u=>overlap(u,box)))continue;                                    // tidak menimpa label lain
-        used.push(box);
+        used.push(box);if(g==='khLbl')done.add(k.t);
         base[g].addLayer(L.marker(ll,{pane:'lbl',interactive:false,keyboard:false,icon:txtIcon(k.t,cls)}));break;}});
   });}
 function syncBase(){
   [['kh','chkKh'],['tora','chkTora'],['khLbl','chkKhLbl'],['dsLbl','chkDsLbl']].forEach(([k,id])=>document.getElementById(id).checked?base[k].addTo(map):base[k].remove());
   base.kh.setStyle({fillOpacity:khOp()});relabel();}
-if(window.KAWASAN_HUTAN)base.kh.addData(window.KAWASAN_HUTAN);
+if(window.KAWASAN_HUTAN)base.kh.addData({type:'FeatureCollection',features:window.KAWASAN_HUTAN.features.filter(f=>fungsiColor(f.properties))});
 if(window.TORA)base.tora.addData(window.TORA);
-const miss=[!window.KAWASAN_HUTAN&&'data/kawasan_hutan.js',!window.DESA&&'data/desa.js',!window.APL&&'data/apl.js',!window.TORA&&'data/tora.js'].filter(Boolean);
+const miss=[!window.KAWASAN_HUTAN&&'data/kawasan_hutan.js',!window.DESA&&'data/desa.js',!window.TORA&&'data/tora.js'].filter(Boolean);
 if(miss.length)alert('File data tidak ditemukan: '+miss.join(', ')+'. Pastikan folder data/ berada di samping index.html.');
 map.on('moveend',relabel);
 syncBase();
 setGestureMode('map');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- export / import titik (TXT, CSV, KML, SHP zip) ---------- */
+function dataTitik(){return pts.map((m,i)=>{const{lat,lng}=m.getLatLng();return{no:i+1,nama:m.label||`Titik ${i+1}`,lng,lat,u:toUTM(lat,lng)};});}
+const escXml=v=>String(v).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
+function unduh(blob,nama){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nama;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);}
+const SHP_F=[['NO','N',5,0],['NAMA','C',80,0],['BUJUR','N',13,6],['LINTANG','N',13,6],['UTM_ZONA','C',4,0],['UTM_X','N',14,2],['UTM_Y','N',14,2]];
+function buatShp(d){
+  const xs=d.map(p=>p.lng),ys=d.map(p=>p.lat),bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+  const hdr=len=>{const a=new Uint8Array(100),v=new DataView(a.buffer);v.setInt32(0,9994);v.setInt32(24,len/2);v.setInt32(28,1000,true);v.setInt32(32,1,true);bb.forEach((x,i)=>v.setFloat64(36+8*i,x,true));return a;};
+  const shp=new Uint8Array(100+d.length*28),shx=new Uint8Array(100+d.length*8);shp.set(hdr(shp.length));shx.set(hdr(shx.length));
+  const sv=new DataView(shp.buffer),xv=new DataView(shx.buffer);
+  d.forEach((p,i)=>{const o=100+i*28;sv.setInt32(o,i+1);sv.setInt32(o+4,10);sv.setInt32(o+8,1,true);sv.setFloat64(o+12,p.lng,true);sv.setFloat64(o+20,p.lat,true);xv.setInt32(100+i*8,o/2);xv.setInt32(104+i*8,10);});
+  return{shp,shx};}
+function buatDbf(d){
+  const enc=new TextEncoder(),hl=32+SHP_F.length*32+1,rl=1+SHP_F.reduce((n,f)=>n+f[2],0),a=new Uint8Array(hl+d.length*rl+1),v=new DataView(a.buffer),now=new Date();
+  a[0]=3;a[1]=now.getFullYear()-1900;a[2]=now.getMonth()+1;a[3]=now.getDate();v.setUint32(4,d.length,true);v.setUint16(8,hl,true);v.setUint16(10,rl,true);a[29]=0x57;
+  SHP_F.forEach((f,i)=>{const o=32+i*32;a.set(enc.encode(f[0]).slice(0,10),o);a[o+11]=f[1].charCodeAt(0);a[o+16]=f[2];a[o+17]=f[3];});a[32+SHP_F.length*32]=0x0d;
+  d.forEach((p,r)=>{let o=hl+r*rl;a[o++]=0x20;const vals=[p.no,p.nama,p.lng,p.lat,`${p.u.zone}${p.u.h}`,p.u.e,p.u.n];
+    SHP_F.forEach((f,i)=>{const cell=new Uint8Array(f[2]).fill(0x20);
+      if(f[1]==='N'){const b=enc.encode(Number(vals[i]).toFixed(f[3])).slice(-f[2]);cell.set(b,f[2]-b.length);}
+      else{let t='';for(const ch of String(vals[i])){if(enc.encode(t+ch).length>f[2])break;t+=ch;}cell.set(enc.encode(t));}
+      a.set(cell,o);o+=f[2];});});
+  a[a.length-1]=0x1a;return a;}
+async function buatBerkas(fmt){
+  const d=dataTitik(),base=`Titik_${new Date().toISOString().slice(0,10)}`,q=v=>`"${String(v).replace(/"/g,'""')}"`;
+  if(fmt==='txt'){let t='DAFTAR TITIK KOORDINAT\n----------------------------------------\n';
+    d.forEach(p=>{t+=`${p.no}. ${p.nama}\n   Koordinat : ${p.lng.toFixed(6)}, ${p.lat.toFixed(6)}\n   DMS       : ${toDMS(p.lng,false,2)}, ${toDMS(p.lat,true,2)}\n   UTM       : Zona ${p.u.zone}${p.u.h}  X=${p.u.e.toFixed(2)}  Y=${p.u.n.toFixed(2)}\n\n`;});
+    return{blob:new Blob([t],{type:'text/plain;charset=utf-8'}),nama:base+'.txt'};}
+  if(fmt==='csv'){let c='No,Nama,Bujur_DD,Lintang_DD,Bujur_DMS,Lintang_DMS,UTM_Zona,UTM_X,UTM_Y\n';
+    d.forEach(p=>{c+=[p.no,q(p.nama),p.lng.toFixed(6),p.lat.toFixed(6),q(toDMS(p.lng,false,2)),q(toDMS(p.lat,true,2)),`${p.u.zone}${p.u.h}`,p.u.e.toFixed(2),p.u.n.toFixed(2)].join(',')+'\n';});
+    return{blob:new Blob(['\ufeff'+c],{type:'text/csv;charset=utf-8'}),nama:base+'.csv'};}
+  if(fmt==='kml'){const k='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+`<name>${base}</name>`+
+      d.map(p=>`<Placemark><name>${escXml(p.nama)}</name><ExtendedData><Data name="No"><value>${p.no}</value></Data></ExtendedData><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`).join('')+'</Document></kml>';
+    return{blob:new Blob([k],{type:'application/vnd.google-earth.kml+xml;charset=utf-8'}),nama:base+'.kml'};}
+  const{shp,shx}=buatShp(d),z=new JSZip(),enc=new TextEncoder();
+  z.file(base+'.shp',shp);z.file(base+'.shx',shx);z.file(base+'.dbf',buatDbf(d));
+  z.file(base+'.prj',enc.encode('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["Degree",0.0174532925199433]]'));
+  z.file(base+'.cpg',enc.encode('UTF-8'));
+  return{blob:await z.generateAsync({type:'blob',compression:'DEFLATE'}),nama:base+'_shp.zip'};}
+async function exportTitik(){
+  if(!pts.length){alert('Belum ada titik untuk di-export.');return;}
+  try{const r=await buatBerkas(selExp.value);unduh(r.blob,r.nama);}catch(e){alert('Gagal export: '+e.message);}}
+
+const okLL=p=>Number.isFinite(p.lng)&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
+const pairLL=(a,b)=>Math.abs(a)>90?[a,b]:Math.abs(b)>90?[b,a]:[a,b];   // urutan lng,lat; tertukar dikenali dari nilainya
+function parseTxt(t){const out=[],re=/(\d+)\.\s*(.*?)\r?\n\s*Koordinat\s*:\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/g;let m;
+  while((m=re.exec(t)))out.push({nama:m[2].trim(),lng:+m[3],lat:+m[4]});
+  if(out.length)return out.filter(okLL);
+  t.split(/\r?\n/).forEach(l=>{const m2=l.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\t ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if(m2){const[lng,lat]=pairLL(+m2[1],+m2[2]);if(okLL({lng,lat}))out.push({nama:'',lng,lat});}});
+  return out;}
+function parseCsv(t){
+  t=t.replace(/^\ufeff/,'');const l0=t.split(/\r?\n/)[0]||'',dl=(l0.match(/;/g)||[]).length>(l0.match(/,/g)||[]).length?';':',';
+  const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'&&t[i+1]==='"'){c+='"';i++;}else if(ch==='"')q=false;else c+=ch;}
+    else if(ch==='"')q=true;else if(ch===dl){r.push(c);c='';}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';rows.push(r);r=[];}else c+=ch;}
+  if(c!==''||r.length){r.push(c);rows.push(r);}
+  const R=rows.filter(x=>x.some(v=>v.trim()!==''));if(!R.length)return[];
+  const num=v=>Number(String(v).trim().replace(',','.')),isHdr=R[0].some(v=>v.trim()!==''&&!Number.isFinite(num(v)));
+  const H=isHdr?R[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,'')):[],D=isHdr?R.slice(1):R,find=n=>H.findIndex(x=>n.includes(x));
+  const iN=find(['nama','name','label','namatitik','keterangan']),out=[];
+  if(!isHdr){D.forEach(x=>{const[lng,lat]=pairLL(num(x[0]),num(x[1]));if(okLL({lng,lat}))out.push({nama:'',lng,lat});});return out;}
+  const iLon=find(['bujurdd','longitude','lon','lng','long','bujur','bt']),iLat=find(['lintangdd','latitude','lat','lintang','ls']);
+  if(iLon>=0&&iLat>=0){D.forEach(x=>{const p={nama:iN>=0?x[iN].trim():'',lng:num(x[iLon]),lat:num(x[iLat])};if(okLL(p))out.push(p);});return out;}
+  const iX=find(['utmx','easting','e','x']),iY=find(['utmy','northing','n','y']),iZ=find(['utmzona','utmzone','zona','zone']);
+  if(iX<0||iY<0)throw new Error('kolom koordinat tidak ditemukan (pakai Bujur/Lintang atau UTM_X/UTM_Y)');
+  D.forEach(x=>{const X=num(x[iX]),Y=num(x[iY]);let p;
+    if(iZ>=0){const zm=String(x[iZ]).trim().toUpperCase().match(/(\d+)\s*([NS])?/);if(!zm)return;const ll=fromUTM(+zm[1],zm[2]||'S',X,Y);p={lng:ll[1],lat:ll[0]};}
+    else{const[lng,lat]=pairLL(X,Y);p={lng,lat};}
+    p.nama=iN>=0?x[iN].trim():'';if(okLL(p))out.push(p);});
+  if(iZ<0&&!out.length)throw new Error('kolom zona UTM tidak ditemukan');
+  return out;}
+function parseKmlTitik(t){const doc=new DOMParser().parseFromString(t,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('KML tidak valid');
+  const out=[];Array.from(doc.getElementsByTagNameNS('*','Placemark')).forEach(pm=>{
+    const nm=pm.getElementsByTagNameNS('*','name')[0],nama=nm?nm.textContent.trim():'';
+    Array.from(pm.getElementsByTagNameNS('*','Point')).forEach(pt=>{const c=pt.getElementsByTagNameNS('*','coordinates')[0];if(!c)return;
+      const v=c.textContent.trim().split(/[,\s]+/).map(Number),p={nama,lng:v[0],lat:v[1]};if(okLL(p))out.push(p);});});
+  return out;}
+function parseShpPts(u8){const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  if(u8.length<100||v.getInt32(0)!==9994)throw new Error('file SHP tidak valid');
+  if(![1,11,21].includes(v.getInt32(32,true)))throw new Error('shapefile harus bertipe titik (Point)');
+  const out=[];let o=100;
+  while(o+8<=u8.length){const len=v.getInt32(o+4)*2,st=o+8;if(len<4||st+len>u8.length)break;
+    out.push(v.getInt32(st,true)===0?null:{lng:v.getFloat64(st+4,true),lat:v.getFloat64(st+12,true)});o=st+len;}
+  return out;}
+function parseDbfNama(u8){const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),n=v.getUint32(4,true),hl=v.getUint16(8,true),rl=v.getUint16(10,true),dec=new TextDecoder('utf-8');
+  const F=[];let o=32,off=1;while(o<hl&&u8[o]!==0x0d){F.push({nm:dec.decode(u8.slice(o,o+11)).replace(/\0.*$/,'').trim(),w:u8[o+16],off});off+=u8[o+16];o+=32;}
+  const f=F.find(x=>/^(NAMA|NAME|LABEL|KET)/i.test(x.nm));if(!f)return[];
+  return Array.from({length:n},(_,i)=>dec.decode(u8.slice(hl+i*rl+f.off,hl+i*rl+f.off+f.w)).replace(/\0/g,'').trim());}
+async function bacaTitik(file){
+  const ext=file.name.toLowerCase().split('.').pop();
+  if(ext==='txt')return parseTxt(await file.text());
+  if(ext==='csv')return parseCsv(await file.text());
+  if(ext==='kml')return parseKmlTitik(await file.text());
+  if(ext==='zip'||ext==='kmz'){
+    const z=await JSZip.loadAsync(file),N=Object.keys(z.files).filter(n=>!z.files[n].dir),pick=e=>N.find(n=>n.toLowerCase().endsWith(e));
+    const shpN=pick('.shp');
+    if(shpN){const base=shpN.slice(0,-4).toLowerCase(),prj=N.find(n=>n.toLowerCase()===base+'.prj'),dbf=N.find(n=>n.toLowerCase()===base+'.dbf');
+      if(prj){const w=(await z.file(prj).async('string')).trim().toUpperCase();
+        if(!/^(GEOGCS|GEOGCRS|GEODCRS)\s*\[/.test(w))throw new Error('shapefile harus berproyeksi geografis WGS84 (EPSG:4326)');}
+      const g=parseShpPts(await z.file(shpN).async('uint8array')),nm=dbf?parseDbfNama(await z.file(dbf).async('uint8array')):[];
+      return g.map((p,i)=>p&&okLL(p)?{nama:nm[i]||'',lng:p.lng,lat:p.lat}:null).filter(Boolean);}
+    if(pick('.kml'))return parseKmlTitik(await z.file(pick('.kml')).async('string'));
+    if(pick('.csv'))return parseCsv(await z.file(pick('.csv')).async('string'));
+    if(pick('.txt'))return parseTxt(await z.file(pick('.txt')).async('string'));
+    throw new Error('ZIP tidak berisi shapefile, KML, CSV, atau TXT');}
+  throw new Error('format file tidak didukung (gunakan TXT, CSV, KML, atau ZIP shapefile)');}
+function hapusSemuaTitik(){pts.forEach(m=>m.remove());pts.length=0;renderPoints();}
+document.getElementById('inTitik').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const arr=await bacaTitik(f);if(!arr.length)throw new Error('tidak ada titik berkoordinat yang terbaca');
+    if(pts.length&&confirm(`Sudah ada ${pts.length} titik.\nOK = timpa titik lama, Batal = tambahkan ke titik yang ada.`)){pts.forEach(m=>m.remove());pts.length=0;}
+    arr.forEach(p=>addMarker([p.lat,p.lng],p.nama));zoomToPoint();
+  }catch(err){alert(`Gagal import ${f.name}: ${err.message}`);}};
 
 function refresh(){drawScale();drawGrid();updateInset();}
 map.on('move zoom',()=>{drawScale();drawGrid();});
