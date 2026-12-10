@@ -27,7 +27,7 @@ body.layout-mode #btnMode{background:#e3121b}
 .c{text-align:center}
 h1{font-size:13pt;margin:0 0 1.5mm}
 [contenteditable]{outline:none;border-radius:2px}
-[contenteditable]:hover{background:#fff6b0}
+[contenteditable]:hover{background:#fff}
 @media print{[contenteditable]:hover{background:none}}
 .leg{display:flex;align-items:center;gap:3mm;margin:1.2mm 0}
 .sw{width:12mm;height:5mm;border:.3mm solid #000;flex:none;font-size:6.5pt;font-weight:bold;display:flex;align-items:center;justify-content:center}
@@ -82,7 +82,29 @@ body.menu-open #wrap{margin-left:250px}
   display:block;
   margin-left:auto;
   margin-right:auto;
+  margin-bottom:-10px;
 }
+table {
+    width: 100%;
+    max-width: 600px; 
+    border-collapse: collapse;
+    font-family: Arial, sans-serif;
+      }
+
+  td {
+    vertical-align: top; /* Wajib: agar nomor tetap berada di baris paling atas */
+    padding-bottom: 0px; /* Jarak antar nomor/poin */
+    line-height: 1; /* Jarak antar baris teks */
+  }
+
+  .kolom-nomor {
+    width: 2px; /* Lebar khusus kolom nomor */
+    text-align: left;
+  }
+
+  .kolom-teks {
+    text-align: justify; /* Membuat teks rata kanan dan kiri */
+  }
 @media(max-width:800px){body.menu-open #wrap{margin-left:0}#wrap{padding:60px 10px 80px}}
 @media print{#menuBtn,#layoutZoom,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}#pageStage{width:297mm!important;height:210mm!important;margin:0!important}#page{transform:none!important}}
 @media print{#wrap{position:static!important;overflow:visible!important}}
@@ -108,7 +130,14 @@ body.menu-open #wrap{margin-left:250px}
     <button onclick="addAtCross()">📍 Add Point</button>
     <button onclick="zoomToPoint()">Zoom to point</button>
     <label><input id="chkCross" type="checkbox" checked onchange="cross.hidden=!this.checked"> Tampilkan crosshair</label>
+    <label>Format koordinat<br><select id="selCoord" onchange="setCoordFmt(this.value)"><option value="dd">DD</option><option value="dms">DMS</option><option value="utm">UTM</option></select></label>
     <label>Posisi tabel<br><select id="selPos" onchange="renderPoints()"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="none">Sembunyikan</option></select></label>
+  </fieldset>
+  <fieldset><legend>Export / Import titik</legend>
+    <div class="row"><select id="selExp"><option value="txt">TXT</option><option value="csv">CSV</option><option value="kml">KML</option><option value="shp">SHP (zip)</option></select> <button onclick="exportTitik()">⬇ Export</button></div>
+    <button onclick="document.getElementById('inTitik').click()">⬆ Import titik</button>
+    <input id="inTitik" type="file" accept=".txt,.csv,.kml,.kmz,.zip" hidden>
+    <button onclick="hapusSemuaTitik()">🗑 Hapus semua titik</button>
   </fieldset>
   <fieldset><legend>Layer bawaan</legend>
     <label><input id="chkKh" type="checkbox" checked onchange="syncBase()"> Kawasan hutan Sulbar</label>
@@ -158,7 +187,7 @@ body.menu-open #wrap{margin-left:250px}
 </div>
       <table style="margin-top:0.1mm;text-align:left" contenteditable>
         <tr><td>Proyeksi</td><td>: Universal Transverse Mercator (UTM) Zone 50S</td></tr>
-        <tr><td>Sistem Grid</td><td>: Grid Geografi</td></tr>
+        <tr><td>Sistem Grid</td><td id="gridSysTxt">: Grid Geografi</td></tr>
         <tr><td>Datum</td><td>: WGS 84</td></tr>
       </table>
     </div>
@@ -167,7 +196,23 @@ body.menu-open #wrap{margin-left:250px}
       <b id="legTitle" title="Klik untuk menambah simbol" onclick="openLegPop()">KETERANGAN</b>
       <div id="legend"></div>
     </div>
-    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>1. ...<br>2. Peta Perkembangan Pengukuhan Kawasan Hutan Provinsi Sulawesi Barat sampai dengan tahun 2025 (Lampiran Keputusan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor 10790 Tahun 2025 tanggal 12 November 2025)</div>
+    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>
+        <table>
+    <!-- Poin 1 -->
+    <tr>
+      <td class="kolom-nomor">1.</td>
+      <td class="kolom-teks">
+        Surat saudara ... Desember 2026 Perihal Permohonan Status Kawasan Hutan
+      </td>
+    </tr>
+    <tr>
+      <td class="kolom-nomor">2.</td>
+      <td class="kolom-teks">
+        Peta Perkembangan Pengukuhan Kawasan Hutan Provinsi Sulawesi Barat sampai dengan tahun 2025 (Lampiran Keputusan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor 10790 Tahun 2025 tanggal 12 November 2025)
+      </td>
+    </tr>
+  </table>
+    </div>
     <div id="insetWrap">
       <div id="inset"></div>
       <svg id="insetGrid"></svg>
