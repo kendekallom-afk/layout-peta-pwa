@@ -84,6 +84,27 @@ body.menu-open #wrap{margin-left:250px}
   margin-right:auto;
   margin-bottom:-10px;
 }
+table {
+    width: 100%;
+    max-width: 600px; 
+    border-collapse: collapse;
+    font-family: Arial, sans-serif;
+      }
+
+  td {
+    vertical-align: top; /* Wajib: agar nomor tetap berada di baris paling atas */
+    padding-bottom: 0px; /* Jarak antar nomor/poin */
+    line-height: 1; /* Jarak antar baris teks */
+  }
+
+  .kolom-nomor {
+    width: 2px; /* Lebar khusus kolom nomor */
+    text-align: left;
+  }
+
+  .kolom-teks {
+    text-align: justify; /* Membuat teks rata kanan dan kiri */
+  }
 @media(max-width:800px){body.menu-open #wrap{margin-left:0}#wrap{padding:60px 10px 80px}}
 @media print{#menuBtn,#layoutZoom,#fabAdd,#cross{display:none!important}#wrap{margin-left:0!important}#pageStage{width:297mm!important;height:210mm!important;margin:0!important}#page{transform:none!important}}
 @media print{#wrap{position:static!important;overflow:visible!important}}
@@ -168,7 +189,23 @@ body.menu-open #wrap{margin-left:250px}
       <b id="legTitle" title="Klik untuk menambah simbol" onclick="openLegPop()">KETERANGAN</b>
       <div id="legend"></div>
     </div>
-    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>1. ...<br>2. Peta Perkembangan Pengukuhan Kawasan Hutan Provinsi Sulawesi Barat sampai dengan tahun 2025 (Lampiran Keputusan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor 10790 Tahun 2025 tanggal 12 November 2025)</div>
+    <div class="box" contenteditable><b><u>SUMBER PETA:</u></b><br>
+        <table>
+    <!-- Poin 1 -->
+    <tr>
+      <td class="kolom-nomor">1.</td>
+      <td class="kolom-teks">
+        Surat saudara ... Desember 2026 Perihal Permohonan Status Kawasan Hutan
+      </td>
+    </tr>
+    <tr>
+      <td class="kolom-nomor">2.</td>
+      <td class="kolom-teks">
+        Peta Perkembangan Pengukuhan Kawasan Hutan Provinsi Sulawesi Barat sampai dengan tahun 2025 (Lampiran Keputusan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor 10790 Tahun 2025 tanggal 12 November 2025)
+      </td>
+    </tr>
+  </table>
+    </div>
     <div id="insetWrap">
       <div id="inset"></div>
       <svg id="insetGrid"></svg>
@@ -431,7 +468,7 @@ setOpacity();
 const PIN='<svg width="10" height="12" viewBox="0 0 10 12"><path d="M5 12C5 12 0 7 0 5a5 5 0 0 1 10 0c0 2-5 7-5 7z" fill="#e3121b"/><circle cx="5" cy="5" r="2" fill="#fff"/></svg>';
 const kw=(k,rgb,t)=>({k,t,sw:`<div class="sw" style="background:rgb(${rgb})" contenteditable>${k}</div>`});
 const SYMS=[
-  {k:'pin',t:'Titik Koordinat',sw:`<div class="sw" style="border:none">${PIN}</div>`},
+  {k:'pin',t:'Titik Koordinat a.n.',sw:`<div class="sw" style="border:none">${PIN}</div>`},
   {k:'hatch',t:'Persetujuan Penguasaan Tanah dalam Kawasan Hutan (Perubahan Batas)',sw:'<div class="sw hatch"></div>'},
   {k:'head',t:'Status Lahan :'},
   kw('HL','2,173,0','Hutan Lindung'),
