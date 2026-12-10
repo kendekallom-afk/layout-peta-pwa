@@ -5,12 +5,14 @@
 //  - Koneksi <  1 Mbps / Data Saver / offline -> ambil dari cache (cache-first)
 //  - Browser tanpa info kecepatan (Safari/iOS, Firefox) -> coba internet,
 //    kalau tidak ada respons dalam TIMEOUT_MS pakai cache
+// File di folder data/ : diambil SATU KALI saja (saat pertama dibuka), seterusnya selalu dari cache.
+//   Data baru hanya terambil lagi jika versi CACHE di bawah dinaikkan.
 // Tile Google tidak di-cache (selalu langsung dari internet).
 // ============================================================
-const CACHE = 'layout-peta-v7';   // naikkan hanya jika daftar ASSETS berubah
+const CACHE = 'layout-peta-v8';   // NAIKKAN versi ini setiap kali file di folder data/ atau daftar ASSETS berubah
 const MIN_MBPS = 1;
 const TIMEOUT_MS = 5000;
-const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'data/kawasan_hutan.js', 'data/desa.js', 'data/apl.js', 'data/tora.js'];
+const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'data/kawasan_hutan.js', 'data/desa.js', 'data/apl.js', 'data/tora.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -84,6 +86,9 @@ async function cacheDulu(e) {
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
   if (req.method !== 'GET' || !bolehCache(u)) return;   // tile Google dll: langsung ke internet
+
+  // folder data/: selalu dari cache, internet hanya dipakai bila file belum ada di cache
+  if (u.origin === self.location.origin && /\/data\//.test(u.pathname)) { e.respondWith(cacheDulu(e)); return; }
 
   const cepat = koneksiCepat();
   if (cepat === true)       e.respondWith(internetDulu(e, false));
