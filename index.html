@@ -130,8 +130,10 @@ table {
     <label><input id="chkGrid" type="checkbox" onchange="drawGrid()"> Garis grid</label>
   </fieldset>
   <fieldset><legend>Titik koordinat</legend>
-    <button onclick="addAtCross()">📍 Add Point</button>
+    <div>
+    <button onclick="addAtCross()">📍Add</button>
     <button onclick="zoomToPoint()">Zoom to point</button>
+    </div>
     <label><input id="chkCross" type="checkbox" checked onchange="cross.hidden=!this.checked"> Tampilkan crosshair</label>
     <label>Format koordinat<br><select id="selCoord" onchange="setCoordFmt(this.value)"><option value="dd">DD</option><option value="dms">DMS</option><option value="utm">UTM</option></select></label>
     <label>Posisi tabel<br><select id="selPos" onchange="renderPoints()"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="none">Sembunyikan</option></select></label>
