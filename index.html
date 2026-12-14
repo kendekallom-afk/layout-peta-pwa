@@ -136,10 +136,15 @@ table {
     <label>Format koordinat<br><select id="selCoord" onchange="setCoordFmt(this.value)"><option value="dd">DD</option><option value="dms">DMS</option><option value="utm">UTM</option></select></label>
     <label>Posisi tabel<br><select id="selPos" onchange="renderPoints()"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="none">Sembunyikan</option></select></label>
   </fieldset>
+  <fieldset><legend>Export / Import titik</legend>
+    <div class="row"><select id="selExp"><option value="txt">TXT</option><option value="csv">CSV</option><option value="kml">KML</option><option value="shp">SHP (zip)</option></select> <button onclick="exportTitik()">⬇ Export</button></div>
+    <button onclick="document.getElementById('inTitik').click()">⬆ Import titik</button>
+    <input id="inTitik" type="file" accept=".txt,.csv,.kml,.kmz,.zip" hidden>
+    <button onclick="hapusSemuaTitik()">🗑 Hapus semua titik</button>
+  </fieldset>
   <fieldset><legend>Polygon</legend>
-    <label><input id="chkPoly" type="checkbox" onchange="drawPoly()"> Hubungkan titik menjadi polygon</label>
-    <div class="row">Warna <input id="polyColor" type="color" value="#ff0000" oninput="drawPoly()" style="min-height:34px;padding:0;width:56px"></div>
-    <div class="row">Tebal <input id="polyW" type="number" min="0.5" max="20" step="0.5" value="2" oninput="drawPoly()" style="width:70px"> px</div>
+    <label><input id="chkPoly" type="checkbox" onchange="drawPoly()"> titik --> polygon</label>
+    <div class="row">Warna <input id="polyColor" type="color" value="#ff0000" oninput="drawPoly()" style="min-height:34px;padding:0;width:30px">Outline <input id="polyW" type="number" min="0.5" max="20" step="0.5" value="2" oninput="drawPoly()" style="width:50px"> px</div>
   </fieldset>
   <fieldset><legend>Data permohonan (opsional)</legend>
     <input id="mPemohon" placeholder="Nama pemohon" onchange="applyMeta()" style="width:100%">
@@ -150,12 +155,6 @@ table {
     <input id="mProv" placeholder="Provinsi" onchange="applyMeta()" style="width:100%">
     <input id="mBulan" placeholder="Bulan, mis. Oktober 2026" onchange="applyMeta()" style="width:100%">
     <button onclick="isiDariTitik()">Isi desa/kec. dari titik 1</button>
-  </fieldset>
-  <fieldset><legend>Export / Import titik</legend>
-    <div class="row"><select id="selExp"><option value="txt">TXT</option><option value="csv">CSV</option><option value="kml">KML</option><option value="shp">SHP (zip)</option></select> <button onclick="exportTitik()">⬇ Export</button></div>
-    <button onclick="document.getElementById('inTitik').click()">⬆ Import titik</button>
-    <input id="inTitik" type="file" accept=".txt,.csv,.kml,.kmz,.zip" hidden>
-    <button onclick="hapusSemuaTitik()">🗑 Hapus semua titik</button>
   </fieldset>
   <fieldset><legend>Layer bawaan</legend>
     <label><input id="chkKh" type="checkbox" checked onchange="syncBase()"> Kawasan hutan Sulbar</label>
