@@ -9,7 +9,7 @@
 //   Data baru hanya terambil lagi jika versi CACHE di bawah dinaikkan.
 // Tile Google tidak di-cache (selalu langsung dari internet).
 // ============================================================
-const CACHE = 'layout-peta-v10';   // NAIKKAN versi ini setiap kali file di folder data/ atau daftar ASSETS berubah
+const CACHE = 'layout-peta-v11';   // NAIKKAN versi ini setiap kali file di folder data/ atau daftar ASSETS berubah
 const MIN_MBPS = 1;
 const TIMEOUT_MS = 5000;
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'data/kawasan_hutan.js', 'data/desa.js', 'data/tora.js'];
