@@ -9,10 +9,10 @@
 //   Data baru hanya terambil lagi jika versi CACHE di bawah dinaikkan.
 // Tile Google tidak di-cache (selalu langsung dari internet).
 // ============================================================
-const CACHE = 'layout-peta-v11';   // NAIKKAN versi ini setiap kali file di folder data/ atau daftar ASSETS berubah
+const CACHE = 'layout-peta-v12';   // NAIKKAN versi ini setiap kali file di folder data/ atau daftar ASSETS berubah
 const MIN_MBPS = 1;
 const TIMEOUT_MS = 5000;
-const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'data/kawasan_hutan.js', 'data/desa.js', 'data/tora.js'];
+const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'data/kawasan_hutan.js', 'data/desa.js', 'data/tora.js', 'lib/pdf-lib.min.js', 'lib/modern-screenshot.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

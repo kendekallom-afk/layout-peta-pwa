@@ -69,6 +69,13 @@ body.menu-open #wrap{margin-left:250px}
 #toolbar input[type=number]{width:100px}
 #toolbar input[type=file]{max-width:100%;font-size:12px}
 .row{display:flex;align-items:center;gap:6px}
+.kname{cursor:pointer;flex:1;user-select:none}
+.kpanel{background:#2b2b2b;border-radius:4px;padding:6px 8px;margin:-4px 0 6px;font-size:12px;display:flex;flex-direction:column;gap:6px}
+.kpanel .row{flex-wrap:wrap}
+.kpanel[hidden]{display:none}
+#toolbar .kpanel input[type=color]{min-height:28px;width:40px;padding:0}
+#toolbar .kpanel input[type=number]{width:58px;min-height:28px}
+#toolbar .kpanel select{min-height:28px}
 .kitem{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#333;padding:4px 6px;border-radius:4px;font-size:12px;word-break:break-all}
 #toolbar .kitem button{min-height:0;padding:2px 8px}
 .kmlLbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:bold 8pt Arial,sans-serif;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
@@ -79,6 +86,13 @@ body.menu-open #wrap{margin-left:250px}
 .polySw{position:relative;background:transparent}
 .polyPick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 @media print{.polyPick{display:none}}
+#expStatus{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+#expStatus[hidden]{display:none}   /* display:flex di atas mengalahkan atribut hidden, jadi harus ditegaskan */
+#expMsg{background:#fff;color:#111;padding:18px 26px;border-radius:10px;font-size:15px;max-width:80%;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+body.exporting #cross,body.exporting .rm,body.exporting .polyPick,body.exporting #legPop{display:none!important}
+body.exporting #page,body.exporting #map{background:transparent!important}
+body.exporting #map .leaflet-tile-pane{display:none!important}
+@media print{#expStatus{display:none!important}}
 #cross{position:absolute;z-index:505;pointer-events:none;transform:translate(-50%,-50%);line-height:0}
 #fabAdd{position:fixed;right:16px;bottom:16px;z-index:2999;padding:12px 18px;border-radius:24px;border:none;background:#e3121b;color:#fff;font-size:15px;font-weight:bold;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer}
 #scalebar{
@@ -130,23 +144,16 @@ table {
     <label><input id="chkGrid" type="checkbox" onchange="drawGrid()"> Garis grid</label>
   </fieldset>
   <fieldset><legend>Titik koordinat</legend>
-    <div>
-    <button onclick="addAtCross()">📍Add</button>
+    <button onclick="addAtCross()">📍 Add Point</button>
     <button onclick="zoomToPoint()">Zoom to point</button>
-    </div>
     <label><input id="chkCross" type="checkbox" checked onchange="cross.hidden=!this.checked"> Tampilkan crosshair</label>
     <label>Format koordinat<br><select id="selCoord" onchange="setCoordFmt(this.value)"><option value="dd">DD</option><option value="dms">DMS</option><option value="utm">UTM</option></select></label>
     <label>Posisi tabel<br><select id="selPos" onchange="renderPoints()"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="none">Sembunyikan</option></select></label>
   </fieldset>
-  <fieldset><legend>Export / Import titik</legend>
-    <div class="row"><select id="selExp"><option value="txt">TXT</option><option value="csv">CSV</option><option value="kml">KML</option><option value="shp">SHP (zip)</option></select> <button onclick="exportTitik()">⬇ Export</button></div>
-    <button onclick="document.getElementById('inTitik').click()">⬆ Import titik</button>
-    <input id="inTitik" type="file" accept=".txt,.csv,.kml,.kmz,.zip" hidden>
-    <button onclick="hapusSemuaTitik()">🗑 Hapus semua titik</button>
-  </fieldset>
   <fieldset><legend>Polygon</legend>
-    <label><input id="chkPoly" type="checkbox" onchange="drawPoly()"> titik --> polygon</label>
-    <div class="row">Warna <input id="polyColor" type="color" value="#ff0000" oninput="drawPoly()" style="min-height:34px;padding:0;width:30px">Outline <input id="polyW" type="number" min="0.5" max="20" step="0.5" value="2" oninput="drawPoly()" style="width:50px"> px</div>
+    <label><input id="chkPoly" type="checkbox" onchange="drawPoly()"> Hubungkan titik menjadi polygon</label>
+    <div class="row">Warna <input id="polyColor" type="color" value="#ff0000" oninput="drawPoly()" style="min-height:35px;padding:0;width:26px">
+    Tebal <input id="polyW" type="number" min="0.5" max="20" step="0.5" value="2" oninput="drawPoly()" style="width:40px"> px</div>
   </fieldset>
   <fieldset><legend>Data permohonan (opsional)</legend>
     <input id="mPemohon" placeholder="Nama pemohon" onchange="applyMeta()" style="width:100%">
@@ -156,7 +163,17 @@ table {
     <input id="mKab" placeholder="Kabupaten" onchange="applyMeta()" style="width:100%">
     <input id="mProv" placeholder="Provinsi" onchange="applyMeta()" style="width:100%">
     <input id="mBulan" placeholder="Bulan, mis. Oktober 2026" onchange="applyMeta()" style="width:100%">
-    <button onclick="isiDariTitik()">Isi desa/kec. dari titik 1</button>
+    <div class="row"><button onclick="clearMeta()" title="Kosongkan semua isian data permohonan" style="flex:0 0 auto">Clear</button><button onclick="isiDariTitik()" style="flex:1">Isi data dari titik</button></div>
+  </fieldset>
+  <fieldset><legend>Export / Import titik</legend>
+    <div class="row"><select id="selExp"><option value="txt">TXT</option><option value="csv">CSV</option><option value="kml">KML</option><option value="shp">SHP (zip)</option></select> <button onclick="exportTitik()">⬇ Export</button></div>
+    <button onclick="document.getElementById('inTitik').click()">⬆ Import titik</button>
+    <input id="inTitik" type="file" accept=".txt,.csv,.kml,.kmz,.zip" hidden>
+    <button onclick="hapusSemuaTitik()">🗑 Hapus semua titik</button>
+  </fieldset>
+  <fieldset><legend>Legenda</legend>
+    <label><input id="chkLegAuto" type="checkbox" checked onchange="syncLegend()"> Legenda otomatis (sesuai isi hole)</label>
+    <button onclick="resetLegenda()">Reset legenda</button>
   </fieldset>
   <fieldset><legend>Layer bawaan</legend>
     <label><input id="chkKh" type="checkbox" checked onchange="syncBase()"> Kawasan hutan Sulbar</label>
@@ -175,6 +192,8 @@ table {
   </fieldset>
   <fieldset><legend>Cetak</legend>
     <button onclick="window.print()">Cetak / Simpan PDF</button>
+    <div class="row">Resolusi <select id="selDpi"><option value="150">150 dpi</option><option value="200">200 dpi</option><option value="300" selected>300 dpi</option></select></div>
+    <button onclick="exportGeoPdf()">🗺️ Export GeoPDF</button>
   </fieldset>
 </div>
 <button id="fabAdd" onclick="addAtCross()">📍 Add Point</button>
@@ -393,6 +412,7 @@ function centerOn(ll){const b=holeBox();map.panBy(map.latLngToContainerPoint(ll)
 
 /* ---------- peta index 1:2.000.000 + grid ---------- */
 function updateInset(){
+  inset.invalidateSize({animate:false});                    // tinggi peta index berubah mengikuti isi legenda -> ukuran Leaflet harus disegarkan
   const b=holeBox(), c=map.containerPointToLatLng([b.x+b.w/2,b.y+b.h/2]);
   inset.setView(c,Math.log2(40075016.686*Math.cos(c.lat*Math.PI/180)/(INSET_SCALE*M_PER_PX))-8,{animate:false});
   const el=inset.getContainer(),W=el.offsetWidth,H=el.offsetHeight,ox=el.offsetLeft,oy=el.offsetTop;
@@ -426,7 +446,7 @@ function removePoint(m){m.remove();pts.splice(pts.indexOf(m),1);renderPoints();}
 function refreshTip(){renderPoints();}
 function setCoordFmt(f){coordFmt=f;selCoord.value=f;renderPoints();}
 function renderPoints(){
-  setTimeout(()=>{relabel();drawGrid();drawPoly();},0);
+  setTimeout(()=>{relabel();drawGrid();drawPoly();syncLegendSoon();},0);
   pts.forEach((m,i)=>m.setIcon(numIcon(i+1)));
   const T=document.getElementById('ptTable'),f=coordFmt,pos=selPos.value;
   if(!pts.length||pos==='none'){T.hidden=true;return;}
@@ -497,21 +517,63 @@ function labelPoint(layer){
   const parts=layer.getLayers?layer.getLayers():[layer];let best=null,ba=-1;
   parts.forEach(l=>{if(!l.getBounds)return;const b=l.getBounds(),a=(b.getNorth()-b.getSouth())*(b.getEast()-b.getWest());if(a>ba){ba=a;best=l;}});
   return best&&(best.getCenter?best.getCenter():best.getBounds().getCenter());}
+
+/* gaya per file KML/KMZ: "gaya manual" bila dicentang, selain itu gaya bawaan file */
+const KML_SHAPES=[['circle','● Lingkaran'],['square','■ Kotak'],['triangle','▲ Segitiga'],['diamond','◆ Belah ketupat'],['star','★ Bintang'],['pin','📍 Pin'],['plus','✚ Plus'],['cross','✖ Silang']];
+const kmlStyleBaru=()=>({manual:false,fill:'#ffff00',fillNone:false,out:'#000000',w:1,outNone:true,shape:'circle',psize:10,pcolor:'#3388ff'});
+const isPoint=f=>f.geometry&&/Point/.test(f.geometry.type),isLine=f=>f.geometry&&/LineString/.test(f.geometry.type);
+function kmlStyle(k,ft){const p=ft.properties,s=k.style;
+  if(s.manual){
+    if(isLine(ft))return{stroke:true,color:s.outNone?s.fill:s.out,weight:Math.max(s.w,1.5),opacity:1,fill:false,lineJoin:'round'};
+    return{fill:!s.fillNone,fillColor:s.fill,fillOpacity:1,stroke:!s.outNone,color:s.out,weight:s.w,opacity:1,lineJoin:'round'};}
+  if(isLine(ft))return{stroke:true,color:p.stroke||'#ffff00',weight:p['stroke-width']||2,opacity:1,fill:false};
+  const c=k.byF&&fungsiColor(p);
+  return{fill:true,stroke:false,fillColor:c||p.fill||'#ffff00',fillOpacity:c?1:(p['fill-opacity']??.4)};}   // fill:true eksplisit agar pulih setelah gaya manual 'tanpa isi'
+function ptIcon(s){const S=s.psize,A=`fill="${s.pcolor}" ${s.outNone?'stroke="none"':`stroke="${s.out}" stroke-width="${s.w}"`} stroke-linejoin="round" vector-effect="non-scaling-stroke"`;
+  const plus='M9 2h6v7h7v6h-7v7H9v-7H2V9h7z';
+  const P={square:`<rect x="3" y="3" width="18" height="18" ${A}/>`,triangle:`<path d="M12 2L22 21H2Z" ${A}/>`,diamond:`<path d="M12 1L23 12L12 23L1 12Z" ${A}/>`,
+    star:`<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" ${A}/>`,
+    plus:`<path d="${plus}" ${A}/>`,cross:`<path transform="rotate(45 12 12)" d="${plus}" ${A}/>`,
+    pin:`<path d="M12 1C7.6 1 4 4.6 4 9c0 6 8 14 8 14s8-8 8-14c0-4.4-3.6-8-8-8z" ${A}/><circle cx="12" cy="9" r="3" fill="#fff"/>`}[s.shape]||'';
+  return L.divIcon({className:'',iconSize:[S,S],iconAnchor:[S/2,s.shape==='pin'?S:S/2],html:`<svg width="${S}" height="${S}" viewBox="0 0 24 24" style="display:block;overflow:visible">${P}</svg>`});}
+function buatTitikKml(k){const s=k.style;
+  return L.geoJSON(k.gj,{filter:isPoint,pointToLayer:(ft,ll)=>{
+    if(!s.manual)return L.circleMarker(ll,{pane:'kml',renderer:kmlRenderer,radius:5,stroke:false,fillOpacity:1});
+    if(s.shape==='circle')return L.circleMarker(ll,{pane:'kml',renderer:kmlRenderer,radius:s.psize/2,fillColor:s.pcolor,fillOpacity:1,stroke:!s.outNone,color:s.out,weight:s.w,opacity:1});
+    return L.marker(ll,{pane:'kml',interactive:false,keyboard:false,icon:ptIcon(s)});}});}
+function terapkanGayaKml(k){
+  k.shape.setStyle(ft=>kmlStyle(k,ft));
+  if(k.nPts){k.lyr.removeLayer(k.points);k.points=buatTitikKml(k);k.lyr.addLayer(k.points);}}
+function panelKml(k){
+  const d=document.createElement('div');d.className='kpanel';
+  d.innerHTML=`<label><input type="checkbox" data-f="manual"> Gaya manual</label>
+    <div class="row">Isi poligon <input type="color" data-f="fill"> <label><input type="checkbox" data-f="fillNone"> Transparan</label></div>
+    <div class="row">Outline <input type="color" data-f="out"> <input type="number" data-f="w" min="0.5" max="20" step="0.5"> px</div>
+    <label><input type="checkbox" data-f="outNone"> Outline transparan</label>
+    <div class="row">Titik <select data-f="shape">${KML_SHAPES.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></div>
+    <div class="row">Ukuran <input type="number" data-f="psize" min="4" max="60"> px &nbsp;Warna <input type="color" data-f="pcolor"></div>`;
+  const S=k.style,els=[...d.querySelectorAll('[data-f]')];
+  els.forEach(el=>{const f=el.dataset.f;if(el.type==='checkbox')el.checked=!!S[f];else el.value=S[f];});
+  d.addEventListener('input',e=>{
+    els.forEach(el=>{const f=el.dataset.f;S[f]=el.type==='checkbox'?el.checked:el.type==='number'?(+el.value||S[f]):el.value;});
+    if(e.target.dataset.f!=='manual'&&!S.manual){S.manual=true;d.querySelector('[data-f=manual]').checked=true;}   // mengubah pengaturan otomatis mengaktifkan gaya manual
+    terapkanGayaKml(k);});
+  return d;}
 inKml.onchange=async e=>{
   for(const f of [...e.target.files]){
     try{
-      const gj=toGeoJSON.kml(new DOMParser().parseFromString(await readKmlFile(f),'text/xml')),byF=chkFungsi.checked;
-      const lyr=L.geoJSON(gj,{pane:'kml',renderer:kmlRenderer,
-        style:ft=>{const p=ft.properties,c=byF&&fungsiColor(p);
-          return{stroke:false,fillColor:c||p.fill||'#ffff00',fillOpacity:c?1:(p['fill-opacity']??.4)};},
-        pointToLayer:(ft,ll)=>L.circleMarker(ll,{pane:'kml',renderer:kmlRenderer,radius:5,stroke:false,fillOpacity:1})});
-      if(!lyr.getLayers().length)throw new Error('tidak ada objek yang terbaca');
-      kml.addLayer(lyr);
-      const labels=L.layerGroup();
-      lyr.eachLayer(l=>{const t=fungsiName(l.feature.properties).replace(/</g,'&lt;'),ll=labelPoint(l);
-        if(t&&ll)labels.addLayer(L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="kmlLbl">${t}</div>`})}));});
-      kmlFiles.push({name:f.name,lyr,labels});
-      const bb=lyr.getBounds();if(!bb.contains(map.getCenter()))centerOn(bb.getCenter());
+      const gj=toGeoJSON.kml(new DOMParser().parseFromString(await readKmlFile(f),'text/xml')),k={name:f.name,gj,byF:chkFungsi.checked,style:kmlStyleBaru(),open:false};
+      k.shape=L.geoJSON(gj,{pane:'kml',renderer:kmlRenderer,filter:ft=>ft.geometry&&!isPoint(ft),style:ft=>kmlStyle(k,ft),
+        pointToLayer:(ft,ll)=>L.circleMarker(ll,{pane:'kml',renderer:kmlRenderer,radius:5,stroke:false,fillOpacity:1})});   // titik di dalam MultiGeometry
+      k.nPts=gj.features.filter(isPoint).length;k.points=buatTitikKml(k);
+      k.lyr=L.featureGroup([k.shape,k.points]);
+      if(!k.shape.getLayers().length&&!k.nPts)throw new Error('tidak ada objek yang terbaca');
+      kml.addLayer(k.lyr);
+      k.labels=L.layerGroup();
+      [k.shape,k.points].forEach(g=>g.eachLayer(l=>{const t=fungsiName(l.feature.properties).replace(/</g,'&lt;'),ll=labelPoint(l);
+        if(t&&ll)k.labels.addLayer(L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="kmlLbl">${t}</div>`})}));}));
+      kmlFiles.push(k);
+      const bb=k.lyr.getBounds();if(bb.isValid()&&!bb.contains(map.getCenter()))centerOn(bb.getCenter());
     }catch(err){alert(`Gagal membaca ${f.name}: ${err.message}`);}
   }
   e.target.value='';renderKml();};
@@ -519,9 +581,12 @@ function renderKml(){
   kmlLabels.clearLayers();if(chkLbl.checked)kmlFiles.forEach(k=>kmlLabels.addLayer(k.labels));
   const box=document.getElementById('kmlList');box.innerHTML='';
   kmlFiles.forEach(k=>{const d=document.createElement('div');d.className='kitem';
-    d.innerHTML='<span></span><button title="Hapus file ini">✕</button>';d.firstChild.textContent=k.name;
+    d.innerHTML='<span class="kname" title="Klik untuk mengatur gaya (warna, outline, bentuk titik)"></span><button title="Hapus file ini">✕</button>';
+    const nm=d.firstChild,pn=panelKml(k);pn.hidden=!k.open;
+    nm.textContent=(k.open?'▾ ':'▸ ')+k.name;
+    nm.onclick=()=>{k.open=!k.open;pn.hidden=!k.open;nm.textContent=(k.open?'▾ ':'▸ ')+k.name;};
     d.lastChild.onclick=()=>{kml.removeLayer(k.lyr);kmlFiles.splice(kmlFiles.indexOf(k),1);renderKml();};
-    box.append(d);});}
+    box.append(d,pn);});}
 function clearKml(){kml.clearLayers();kmlFiles.length=0;renderKml();}
 setOpacity();
 
@@ -538,23 +603,61 @@ const SYMS=[
   kw('HPK','255,94,255','Hutan Produksi yang dapat Dikonversi'),
   kw('KSA/KPA','173,63,255','Kawasan Suaka Alam / Kawasan Pelestarian Alam'),
   kw('APL','255,255,255','Areal Penggunaan Lain'),
+  {k:'custom',t:'Keterangan baru',sw:'<div class="sw" contenteditable></div>'},
   {k:'poly',t:'Areal Permohonan',
    sw:'<div class="sw polySw" title="Klik untuk mengubah warna garis"><input type="color" class="polyPick" value="#ff0000" oninput="polyColor.value=this.value;drawPoly()"></div>',
    swPop:'<div class="sw" style="border:.3mm solid #e00"></div>'}];
 // samakan warna & tebal simbol polygon di legenda dengan pengaturan menu polygon
 function updatePolySwatches(){const c=polyColor.value,w=Math.min(6,Math.max(.5,+polyW.value||2))*0.2646;   // px -> mm
   document.querySelectorAll('.polySw').forEach(b=>{b.style.borderColor=c;b.style.borderWidth=w+'mm';});
-  document.querySelectorAll('.polyPick').forEach(i=>{i.value=c;});}function addLegend(k){const o=SYMS.find(x=>x.k===k),d=document.createElement('div');d.className='leg';
+  document.querySelectorAll('.polyPick').forEach(i=>{i.value=c;});}/* ---------- legenda otomatis: item muncul bila terlihat di dalam hole; hasil edit manual dipertahankan ---------- */
+const LEG_AUTO=['pin','hatch','poly','head','KSA/KPA','HL','HPT','HP','HPK','APL'];   // urutan tampil
+const KAWASAN_LEG=['KSA/KPA','HL','HPT','HP','HPK','APL'],LEG_MAX=3;                  // maksimal 3 fungsi kawasan agar peta index tetap ada
+const KODE_KE_LEG={TN:'KSA/KPA',TWA:'KSA/KPA',TWAL:'KSA/KPA',TB:'KSA/KPA',SM:'KSA/KPA',CA:'KSA/KPA',TAHURA:'KSA/KPA',KSA:'KSA/KPA',KPA:'KSA/KPA',HL:'HL',HPT:'HPT',HP:'HP',HPK:'HPK',APL:'APL'};
+const legCache={},legHide=new Set(),legForce=new Set();   // cache: elemen (beserta editannya) yang sedang disembunyikan; hide: dihapus dengan ×; force: ditambah lewat panel
+const legAutoOn=()=>document.getElementById('chkLegAuto').checked;
+function buatLegend(k){const o=SYMS.find(x=>x.k===k),d=document.createElement('div');d.className='leg';if(LEG_AUTO.includes(k))d.dataset.auto=k;
   d.innerHTML=o.sw?`${o.sw}<span contenteditable>${o.t}</span>`:`<b contenteditable style="font-size:9pt;letter-spacing:.5px">${o.t}</b>`;
-  const b=document.createElement('button');b.className='rm';b.textContent='×';b.title='Hapus dari keterangan';b.onclick=()=>d.remove();
-  d.append(b);document.getElementById('legend').append(d);if(k==='poly')updatePolySwatches();}
+  const b=document.createElement('button');b.className='rm';b.textContent='×';b.title='Hapus dari keterangan';
+  b.onclick=()=>{if(d.dataset.auto&&legAutoOn()){legHide.add(d.dataset.auto);legForce.delete(d.dataset.auto);}d.remove();};
+  d.append(b);return d;}
+function addLegend(k){                                    // dari panel KETERANGAN
+  if(!LEG_AUTO.includes(k)||!legAutoOn()){const d=buatLegend(k);document.getElementById('legend').append(d);if(k==='poly')updatePolySwatches();return;}
+  legHide.delete(k);legForce.add(k);syncLegend();}
+var legT;function syncLegendSoon(){clearTimeout(legT);legT=setTimeout(syncLegend,120);}
+// luas bagian poligon yang terlihat di kotak R (lubang dikurangi), dijumlah per kode
+function luasTerlihat(feats,R){const A=r=>{let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=r[j][0]*r[i][1]-r[i][0]*r[j][1];return Math.abs(a/2);},out={};
+  feats.forEach(f=>{if(!hit(f.bb,R))return;let tot=0;
+    f.polyRings.forEach(p=>{if(!hit(p[0].bb,R))return;tot+=A(clipRing(p[0].r,R));for(let i=1;i<p.length;i++)if(hit(p[i].bb,R))tot-=A(clipRing(p[i].r,R));});
+    out[f.t]=(out[f.t]||0)+Math.max(0,tot);});return out;}
+function syncLegend(){
+  const lg=document.getElementById('legend');if(!lg||!legAutoOn())return;
+  const b=holeBox(),nw=map.containerPointToLatLng([b.x,b.y]),se=map.containerPointToLatLng([b.x+b.w,b.y+b.h]);
+  const R=[nw.lng,se.lat,se.lng,nw.lat],va=(R[2]-R[0])*(R[3]-R[1]),luas={};
+  const raw=luasTerlihat(KH_F,R);for(const t in raw){const g=KODE_KE_LEG[String(t).toUpperCase()];if(g)luas[g]=(luas[g]||0)+raw[t];}
+  const tampil=new Set(['pin']);
+  KAWASAN_LEG.filter(k=>(luas[k]||0)>va*0.002).sort((x,y)=>luas[y]-luas[x]).slice(0,LEG_MAX).forEach(k=>tampil.add(k));
+  KAWASAN_LEG.forEach(k=>{if(legForce.has(k))tampil.add(k);});
+  if(chkTora.checked&&(luasTerlihat(TORA_F,R).TORA||0)>va*0.001||legForce.has('hatch'))tampil.add('hatch');
+  if(chkPoly.checked&&pts.length>=2||legForce.has('poly'))tampil.add('poly');
+  legForce.forEach(k=>tampil.add(k));legHide.forEach(k=>tampil.delete(k));
+  if(KAWASAN_LEG.some(k=>tampil.has(k))||legForce.has('head'))tampil.add('head');
+  if(legHide.has('head'))tampil.delete('head');
+  const ada=new Map();[...lg.children].forEach(e=>{const k=e.dataset.auto;if(k&&!ada.has(k))ada.set(k,e);});
+  ada.forEach((e,k)=>{legCache[k]=e;});                                   // simpan dulu (edit manual ikut tersimpan)
+  const urut=LEG_AUTO.filter(k=>tampil.has(k)),els=urut.map(k=>legCache[k]||(legCache[k]=buatLegend(k)));
+  const manual=[...lg.children].filter(e=>!e.dataset.auto),semua=[...els,...manual];
+  if(lg.children.length!==semua.length||semua.some((e,i)=>lg.children[i]!==e))lg.replaceChildren(...semua);
+  if(urut.includes('poly'))updatePolySwatches();
+}
+function resetLegenda(){legHide.clear();legForce.clear();[...document.getElementById('legend').children].filter(e=>e.dataset.auto).forEach(e=>e.remove());
+  Object.keys(legCache).forEach(k=>delete legCache[k]);syncLegend();}
 function openLegPop(){const L2=document.getElementById('legList');L2.innerHTML='';
   SYMS.forEach(o=>{const r=document.createElement('div');r.className='lp-row';
     r.innerHTML=(o.swPop||o.sw||'<div class="sw" style="border:1px dashed #999">Aa</div>')+`<span>${o.k==='head'?'Subjudul: ':''}${o.t}</span>`;
     r.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
     r.onclick=()=>addLegend(o.k);L2.append(r);});
   legPop.hidden=false;}
-['pin','hatch','head','HL','APL'].forEach(addLegend);
 
 /* ---------- menu & crosshair ---------- */
 function toggleMenu(){document.body.classList.toggle('menu-open');}
@@ -613,6 +716,7 @@ function clipRing(r,[x0,y0,x1,y1]){let out=r;
 function centroid(r){let A=0,cx=0,cy=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const f=r[j][0]*r[i][1]-r[i][0]*r[j][1];A+=f;cx+=(r[j][0]+r[i][0])*f;cy+=(r[j][1]+r[i][1])*f;}
   return Math.abs(A)>1e-14?{a:Math.abs(A/2),x:cx/(3*A),y:cy/(3*A)}:null;}
 const KH_F=prep(window.KAWASAN_HUTAN,'symbol_F'),DS_F=prep(window.DESA,'NAMOBJ');
+const TORA_F=prep({features:(window.TORA?window.TORA.features:[]).map(f=>({geometry:f.geometry,properties:{_:'TORA'}}))},'_');
 // ukuran teks label untuk cek tabrakan
 const mctx=document.createElement('canvas').getContext('2d');
 const LBL={lblKH:{font:'900 15px "Arial Black", Arial, sans-serif',h:23},lblDS:{font:'italic 8px "Times New Roman", Times, serif',h:13}};
@@ -656,12 +760,12 @@ function relabel(){
   });}
 function syncBase(){
   [['kh','chkKh'],['tora','chkTora'],['khLbl','chkKhLbl'],['dsLbl','chkDsLbl']].forEach(([k,id])=>document.getElementById(id).checked?base[k].addTo(map):base[k].remove());
-  base.kh.setStyle({fillOpacity:khOp()});relabel();}
+  base.kh.setStyle({fillOpacity:khOp()});relabel();syncLegendSoon();}
 if(window.KAWASAN_HUTAN)base.kh.addData({type:'FeatureCollection',features:window.KAWASAN_HUTAN.features.filter(f=>fungsiColor(f.properties))});
 if(window.TORA)base.tora.addData(window.TORA);
 const miss=[!window.KAWASAN_HUTAN&&'data/kawasan_hutan.js',!window.DESA&&'data/desa.js',!window.TORA&&'data/tora.js'].filter(Boolean);
 if(miss.length)alert('File data tidak ditemukan: '+miss.join(', ')+'. Pastikan folder data/ berada di samping index.html.');
-map.on('moveend',relabel);
+map.on('moveend',()=>{relabel();syncLegendSoon();});
 syncBase();
 setGestureMode('map');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -670,7 +774,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 map.createPane('poly').style.zIndex=455;
 let polyLayer=null;
 function drawPoly(){
-  updatePolySwatches();
+  updatePolySwatches();syncLegendSoon();
   if(polyLayer){polyLayer.remove();polyLayer=null;}
   if(!chkPoly.checked||pts.length<2)return;
   const ll=pts.map(m=>m.getLatLng()),o={pane:'poly',interactive:false,color:polyColor.value,weight:Math.min(20,Math.max(.5,+polyW.value||2)),lineJoin:'round',fill:false};
@@ -696,7 +800,7 @@ Kalukku|Desa|Pammulukang
 Kalukku|Desa|Pokkang
 Kalukku|Desa|Sondoang
 Kalukku|Desa|Uhaimate
-Kalukku|Kelurahan|Banua Ada
+Kalukku|Kelurahan|Bebanga
 Kalukku|Kelurahan|Kalukku
 Kalukku|Kelurahan|Sinyonyoi
 Kalukku|Kelurahan|Sinyonyoi Selatan
@@ -821,12 +925,15 @@ function applyMeta(){
       L[2]=`KABUPATEN ${m.kab?U(m.kab):x?x[1]:'...'} PROVINSI ${m.prov?U(m.prov):x?x[2]:'...'}`;}
     sub.innerHTML=L.map(escXml).join('<br>');}
   if(m.pemohon){const t=`Titik Koordinat a.n. ${U(m.pemohon)}`,pin=SYMS.find(o=>o.k==='pin');if(pin)pin.t=t;
+    Object.values(legCache).forEach(e=>{const sp=e.querySelector('span[contenteditable]');if(sp&&/^Titik Koordinat/i.test(sp.textContent.trim()))sp.textContent=t;});
     document.querySelectorAll('#legend .leg span[contenteditable]').forEach(sp=>{if(/^Titik Koordinat/i.test(sp.textContent.trim()))sp.textContent=t;});}
   const td=[...document.querySelectorAll('#side td.kolom-teks')].find(x=>/^\s*Surat\b/i.test(x.textContent));
   if(td&&(m.pemohon||m.bulan)){
     const x=td.textContent.trim().match(new RegExp(`^(Surat saudara\\s+)(.*?)(\\s+(?:${BULAN_RE}|[A-Za-z]{3,})(?:\\s+\\d{4})?)(\\s+Perihal[\\s\\S]*)$`,'i'));
     if(x)td.textContent=`\n        ${x[1]}${m.pemohon?U(m.pemohon):x[2]}${m.bulan?' '+m.bulan:x[3]}${x[4]}\n      `;}
 }
+// tombol Clear: mengosongkan seluruh isian form data permohonan (teks yang sudah tampil di layout tidak diubah)
+function clearMeta(){Object.values(META_IDS).forEach(id=>{$m(id).value='';});$m('mJenis').value='KELURAHAN';$m('mHint').textContent='';}
 // tombol: isi desa/kecamatan/kabupaten/provinsi dari titik 1 (hanya kotak yang masih kosong)
 function isiDariTitik(){
   if(!pts.length){alert('Tambahkan atau import titik terlebih dahulu.');return;}
@@ -989,6 +1096,88 @@ document.getElementById('inTitik').onchange=async e=>{
     if(adaMeta(meta))setMeta(meta);                          // hanya isian yang ada di file yang mengubah teks peta
   }catch(err){alert(`Gagal import ${f.name}: ${err.message}`);}};
 
+/* ---------- Export GeoPDF: halaman A4 difoto (raster) -> PDF -> 4 sudut A4 diberi koordinat ---------- */
+const WKT_4326='GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]';
+const loadScript=src=>new Promise((ok,gagal)=>{if(loadScript[src])return ok();const e=document.createElement('script');e.src=src;
+  e.onload=()=>{loadScript[src]=1;ok();};e.onerror=()=>gagal(new Error('gagal memuat '+src));document.head.appendChild(e);});
+const loadImg=(src,ms=20000)=>new Promise((ok,gagal)=>{const i=new Image();i.crossOrigin='anonymous';
+  const t=setTimeout(()=>{i.onload=i.onerror=null;i.src='';gagal(new Error('timeout'));},ms);
+  i.onload=()=>{clearTimeout(t);ok(i);};i.onerror=()=>{clearTimeout(t);gagal(new Error('tile'));};i.src=src;});
+const tunggu=ms=>new Promise(r=>setTimeout(r,ms));
+// Gambar tile satelit Google langsung ke canvas (sesuai posisi A4). Bila server tile menolak akses canvas (CORS), dilempar error.
+async function gambarPetaDasar(ctx,W,H,PXW,PXH,say){
+  const z=map.getZoom(),sx=W/PXW,sy=H/PXH;
+  let zt=Math.min(20,Math.max(0,Math.round(z+Math.log2(sx)))),k,nw,x0,x1,y0,y1;
+  for(;;){k=Math.pow(2,zt-z);nw=map.project(map.containerPointToLatLng([0,0]),zt);
+    x0=Math.floor(nw.x/256);x1=Math.floor((nw.x+PXW*k)/256);y0=Math.floor(nw.y/256);y1=Math.floor((nw.y+PXH*k)/256);
+    if((x1-x0+1)*(y1-y0+1)<=400||zt<=0)break;zt--;}
+  const n=Math.pow(2,zt),jobs=[];
+  for(let ty=Math.max(0,y0);ty<=Math.min(n-1,y1);ty++)for(let tx=x0;tx<=x1;tx++)jobs.push({tx,ty});
+  const url=j=>{const wx=((j.tx%n)+n)%n;return `https://mt${(wx+j.ty)%4}.google.com/vt/lyrs=s&x=${wx}&y=${j.ty}&z=${zt}`;};
+  ctx.imageSmoothingQuality='high';
+  const draw=(j,img)=>{const dx=(j.tx*256-nw.x)/k*sx,dy=(j.ty*256-nw.y)/k*sy,X0=Math.floor(dx),Y0=Math.floor(dy);
+    ctx.drawImage(img,X0,Y0,Math.ceil(dx+256/k*sx)-X0,Math.ceil(dy+256/k*sy)-Y0);};
+  const first=jobs.shift();draw(first,await loadImg(url(first)));   // tile pertama sebagai uji: bila gagal, batalkan semuanya
+  let selesai=1,gagal=0;const total=jobs.length+1;
+  const worker=async()=>{while(jobs.length){const j=jobs.shift();try{draw(j,await loadImg(url(j)));}catch(e){gagal++;}selesai++;if(selesai%10===0)say(`Mengambil peta satelit… ${selesai}/${total}`);}};
+  await Promise.all(Array.from({length:8},worker));
+  return{total,gagal};}
+
+// tile peta index (kecil) dimuat ulang lewat jalur CORS lalu ditanam sebagai data URL agar ikut terfoto; bila gagal, latar peta index dikosongkan
+async function siapkanInset(){
+  const imgs=[...document.querySelectorAll('#inset img.leaflet-tile')],asli=[],tp=document.querySelector('#inset .leaflet-tile-pane');
+  try{for(const im of imgs){const src=im.currentSrc||im.src;if(!src||src.startsWith('data:'))continue;
+      const li=await loadImg(src,15000),c=document.createElement('canvas');c.width=li.naturalWidth||256;c.height=li.naturalHeight||256;
+      c.getContext('2d').drawImage(li,0,0);const url=c.toDataURL('image/jpeg',0.9);       // error bila canvas tercemar (tile tanpa izin CORS)
+      asli.push([im,src]);im.src=url;await im.decode().catch(()=>{});}
+  }catch(e){if(tp)tp.style.visibility='hidden';}
+  return()=>{asli.forEach(([im,src])=>{im.src=src;});if(tp)tp.style.visibility='';};}
+async function exportGeoPdf(){
+  const st=$m('expStatus'),say=t=>{$m('expMsg').textContent=t;};
+  const pg=$m('page'),tr0=pg.style.transform;let peringatan='',pulihInset=()=>{};
+  st.hidden=false;say('Menyiapkan…');
+  try{
+    await loadScript('lib/pdf-lib.min.js');await loadScript('lib/modern-screenshot.js');
+    const dpi=+$m('selDpi').value||300,W=Math.round(297/25.4*dpi),H=Math.round(210/25.4*dpi);
+    const PXW=297/25.4*96,PXH=210/25.4*96;                       // ukuran A4 dalam piksel CSS (1122,52 x 793,70)
+    const ll=p=>map.containerPointToLatLng(p),C={tl:ll([0,0]),tr:ll([PXW,0]),br:ll([PXW,PXH]),bl:ll([0,PXH])};   // koordinat 4 sudut kertas
+    document.body.classList.add('exporting');pg.style.transform='none';syncLegend();updateInset();
+    await tunggu(150);
+    const out=document.createElement('canvas');out.width=W;out.height=H;const ctx=out.getContext('2d');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+    say('Mengambil peta satelit…');
+    try{const r=await gambarPetaDasar(ctx,W,H,PXW,PXH,say);
+      if(r.gagal>r.total*0.1)peringatan=`Sebagian tile satelit (${r.gagal} dari ${r.total}) gagal dimuat dan tampak kosong di PDF.`;}
+    catch(e){peringatan='Peta satelit Google tidak dapat diambil oleh browser (diblokir akses gambar). PDF dibuat tanpa peta dasar satelit; koordinat tetap tertanam.';
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);}
+    say('Merender layout (judul, legenda, kawasan, titik, grid)…');
+    pulihInset=await siapkanInset();
+    const ov=await modernScreenshot.domToCanvas(pg,{scale:W/PXW,font:false});
+    ctx.drawImage(ov,0,0,W,H);
+    say('Membuat PDF…');
+    const blob=await new Promise(r=>out.toBlob(r,'image/jpeg',0.92)),jpg=new Uint8Array(await blob.arrayBuffer());
+    const{PDFDocument,PDFName,PDFString}=PDFLib,doc=await PDFDocument.create(),PW=297/25.4*72,PH=210/25.4*72;
+    const page=doc.addPage([PW,PH]);page.drawImage(await doc.embedJpg(jpg),{x:0,y:0,width:PW,height:PH});
+    // georeferensi ISO 32000: viewport (seluruh halaman) + Measure GEO; urutan sudut: kiri-bawah, kiri-atas, kanan-atas, kanan-bawah; pasangan "lintang bujur"
+    const cx=doc.context,gpts=[C.bl,C.tl,C.tr,C.br].flatMap(p=>[+p.lat.toFixed(9),+p.lng.toFixed(9)]);
+    const measure=cx.register(cx.obj({Type:'Measure',Subtype:'GEO',Bounds:[0,0,0,1,1,1,1,0],GPTS:gpts,LPTS:[0,0,0,1,1,1,1,0],
+      GCS:{Type:'GEOGCS',WKT:PDFString.of(WKT_4326),EPSG:4326}}));
+    const vp=cx.obj({Type:'Viewport',BBox:[0,0,PW,PH],Name:PDFString.of('Layout Peta'),Measure:measure});
+    page.node.set(PDFName.of('VP'),cx.obj([vp]));
+    const M=getMeta(),judul=[M.pemohon,M.desa].filter(Boolean).join(' - ')||'Layout Peta';
+    doc.setTitle('Peta '+judul);doc.setCreator('Layout Peta PWA');
+    const bytes=await doc.save({useObjectStreams:false}),nama=`Peta_${judul.replace(/[^A-Za-z0-9]+/g,'_')}_${new Date().toISOString().slice(0,10)}_geo.pdf`;
+    unduh(new Blob([bytes],{type:'application/pdf'}),nama);
+    say(`Selesai: ${nama} (${(bytes.length/1048576).toFixed(1)} MB)`);await tunggu(900);
+  }catch(e){peringatan='';alert('Export GeoPDF gagal: '+e.message);}
+  finally{pulihInset();document.body.classList.remove('exporting');pg.style.transform=tr0;st.hidden=true;}
+  if(peringatan)alert(peringatan);
+}
+
+window.addEventListener('beforeprint',()=>{syncLegend();updateInset();});
+// peta index berubah ukuran (legenda bertambah/berkurang, teks legenda diedit) -> posisikan ulang kotak merah dan grid
+let insetRO;if(window.ResizeObserver){let t;insetRO=new ResizeObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(updateInset);});insetRO.observe(document.getElementById('insetWrap'));}
+
 function refresh(){drawScale();drawGrid();updateInset();}
 map.on('move zoom',()=>{drawScale();drawGrid();});
 map.on('moveend zoomend',updateInset);
@@ -998,5 +1187,6 @@ map.whenReady(()=>{applyScale();addMarker([-2.60978,119.015892]);centerOn([-2.60
   <div class="lp-head">Klik simbol untuk menambahkan <button onclick="legPop.hidden=true">×</button></div>
   <div id="legList"></div>
 </div>
+<div id="expStatus" hidden><div id="expMsg"></div></div>
 </body>
 </html>
